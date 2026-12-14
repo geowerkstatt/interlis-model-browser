@@ -1,3 +1,6 @@
+# Major updates arrive as separate PRs. To skip a major version (for example a .NET STS
+# release), comment `@dependabot ignore this major version` on the PR instead of adding
+# an ignore rule here.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -22,24 +25,11 @@ updates:
         update-types:
           - minor
           - patch
-    ignore:
-      # These packages follow the .NET major version; stay on the .NET 10 LTS line.
-      - dependency-name: "Microsoft.AspNetCore.*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "Microsoft.EntityFrameworkCore.*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "Microsoft.Extensions.*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: dotnet-sdk
     directory: /
     schedule:
       interval: weekly
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -57,15 +47,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    ignore:
-      - dependency-name: "dotnet/*"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
-    ignore:
-      # A major Postgres upgrade needs a dump and restore of existing data.
-      - dependency-name: "postgres"
-        update-types: ["version-update:semver-major"]
