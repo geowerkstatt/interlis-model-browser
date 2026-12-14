@@ -94,7 +94,7 @@ public class SearchController : ControllerBase
 
         repositories = FilterRepositories(repositoryNames, repositories);
 
-        var root = repositories.Values.SingleOrDefault(r => !r.ParentSites.Any());
+        var root = repositories.Values.SingleOrDefault(r => r.ParentSites.Count == 0);
         if (root != null && PruneEmptyRepositories(root))
         {
             return root;
@@ -228,7 +228,7 @@ public class SearchController : ControllerBase
             .Where(r => PruneEmptyRepositories(r))
             .ToHashSet();
 
-        return repository.Models.Any() || repository.SubsidiarySites.Any();
+        return repository.Models.Count > 0 || repository.SubsidiarySites.Count > 0;
     }
 
     internal string? EscapeLikePattern(string pattern)
