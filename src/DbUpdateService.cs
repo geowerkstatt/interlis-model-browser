@@ -52,7 +52,7 @@ public class DbUpdateService : BackgroundService
 
             var allParentRepositoriesCrawled = knownParentRepositories.All(repositories.ContainsKey);
 
-            if (repositories.Any() && allParentRepositoriesCrawled)
+            if (repositories.Count > 0 && allParentRepositoriesCrawled)
             {
                 using var transaction = context.Database.BeginTransaction();
 
