@@ -7,7 +7,8 @@ updates:
     directory: /src/ClientApp
     schedule:
       interval: weekly
-    # Gives the npm community time to spot a compromised release; security updates are not delayed.
+    # Wait 7 days instead of Dependabot's default 3 before proposing a new npm release,
+    # so compromised versions are usually found and removed first. Security updates are not delayed.
     cooldown:
       default-days: 7
     groups:
