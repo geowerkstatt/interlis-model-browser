@@ -33,7 +33,7 @@ RUN dotnet publish "ModelRepoBrowser.csproj" \
   -p:SourceRevisionId=${REVISION} \
   -o ${PUBLISH_DIR}
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 ENV HOME=/app
 ENV TZ=Europe/Zurich
 ENV ASPNETCORE_ENVIRONMENT=Production
