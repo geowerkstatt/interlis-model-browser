@@ -1,0 +1,56 @@
+# Major updates arrive as separate PRs. To skip a major version (for example a .NET STS
+# release), comment `@dependabot ignore this major version` on the PR, or
+# `@dependabot ignore <package> major version` on a PR that updates several packages,
+# instead of adding an ignore rule here.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /src/ClientApp
+    schedule:
+      interval: weekly
+    # Wait 7 days instead of Dependabot's default 3 before proposing a new npm release,
+    # so compromised versions are usually found and removed first. Security updates are not delayed.
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      nuget-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
