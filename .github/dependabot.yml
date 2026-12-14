@@ -1,6 +1,7 @@
 # Major updates arrive as separate PRs. To skip a major version (for example a .NET STS
-# release), comment `@dependabot ignore this major version` on the PR instead of adding
-# an ignore rule here.
+# release), comment `@dependabot ignore this major version` on the PR, or
+# `@dependabot ignore <package> major version` on a PR that updates several packages,
+# instead of adding an ignore rule here.
 version: 2
 updates:
   - package-ecosystem: npm
