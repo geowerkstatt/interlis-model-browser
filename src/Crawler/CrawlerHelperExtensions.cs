@@ -43,6 +43,12 @@ internal static class CrawlerHelperExtensions
             .ToList()
         ?? new List<string>();
 
+    /// <summary>
+    /// Whether the crawler may request <paramref name="uri"/>: it requests http and https URIs only.
+    /// </summary>
+    internal static bool IsHttpOrHttps(this Uri uri)
+        => uri.IsAbsoluteUri && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
     public static Uri Append(this Uri baseUri, string relativePath)
     {
         string a = baseUri.AbsoluteUri.TrimEnd('/');

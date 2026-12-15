@@ -16,7 +16,7 @@ builder.Services.AddNpgsql<RepoBrowserContext>(connectionString!, options => opt
 
 builder.Services.AddControllers().AddJsonOptions(options => { options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles; });
 
-builder.Services.AddTransient<IRepositoryCrawler, RepositoryCrawler>().AddHttpClient();
+builder.Services.AddRepositoryCrawler();
 builder.Services.AddHostedService<DbUpdateService>();
 builder.Services.AddSingleton<DbUpdateServiceHealthCheck>();
 builder.Services.AddSwaggerGen(options =>

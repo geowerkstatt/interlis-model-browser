@@ -12,19 +12,29 @@ public static class RepositoryFilesDeserializer
 
         try
         {
-            var serializer = new XmlSerializer(typeof(T));
-            using var xmlReader = new XmlTextReader(stream);
-            xmlReader.Namespaces = false;
+            using var xmlReader = XmlReader.Create(stream, CreateReaderSettings());
             xmlReader.ReadToDescendant("DATASECTION");
-            var subtree = xmlReader.ReadSubtree();
 
-            return (T?)serializer.Deserialize(subtree);
+            // Repository files are INTERLIS 2.3 transfers, with or without the INTERLIS namespace as default namespace.
+            // The XML models declare no namespace, so the namespace of DATASECTION is applied to all their elements.
+            var serializer = new XmlSerializer(typeof(T), xmlReader.NamespaceURI);
+            return (T?)serializer.Deserialize(xmlReader.ReadSubtree());
         }
         catch (Exception ex) when (ex is XmlException || ex is InvalidOperationException)
         {
             return default(T);
         }
     }
+
+    /// <summary>
+    /// Repository files come from any repository in the tree. A file with a DTD is rejected, so it can neither expand
+    /// entities nor make the reader fetch external resources.
+    /// </summary>
+    private static XmlReaderSettings CreateReaderSettings() => new()
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+    };
 
     /// <summary>
     /// Parse an ilisite.xml from an <paramref name="xmlStream"/>.

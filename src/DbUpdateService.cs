@@ -26,7 +26,7 @@ public class DbUpdateService : BackgroundService
         preferredTime = new TimeOnly(1, 0);
     }
 
-    private async Task UpdateModelRepoDatabase()
+    private async Task UpdateModelRepoDatabase(CancellationToken cancellationToken)
     {
         logger.LogInformation("Updating ModelRepoDatabase...");
 
@@ -42,30 +42,32 @@ public class DbUpdateService : BackgroundService
             using var scope = scopeFactory.CreateScope();
 
             var crawler = scope.ServiceProvider.GetRequiredService<IRepositoryCrawler>();
-            var repositories = await crawler.CrawlModelRepositories(crawlerOptions).ConfigureAwait(false);
+            var repositories = await crawler.CrawlModelRepositories(crawlerOptions, cancellationToken).ConfigureAwait(false);
             using var context = scope.ServiceProvider.GetRequiredService<RepoBrowserContext>();
 
-            var knownParentRepositories = context.Repositories
+            var knownParentRepositories = await context.Repositories
                 .Where(r => r.SubsidiarySites.Any())
                 .Select(r => r.HostNameId)
-                .ToList();
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
 
             var allParentRepositoriesCrawled = knownParentRepositories.All(repositories.ContainsKey);
 
             if (repositories.Count > 0 && allParentRepositoriesCrawled)
             {
-                using var transaction = context.Database.BeginTransaction();
+                using var transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
-                context.Catalogs.ExecuteDelete();
-                context.Models.ExecuteDelete();
-                context.Repositories.ExecuteDelete();
-                context.SaveChanges();
+                await context.Catalogs.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await context.Models.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await context.Repositories.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-                await crawler.FetchInterlisFiles(context.InterlisFiles, repositories.Values);
+                var existingFiles = await context.InterlisFiles.ToListAsync(cancellationToken).ConfigureAwait(false);
+                await crawler.FetchInterlisFiles(existingFiles, repositories.Values, cancellationToken).ConfigureAwait(false);
                 context.Repositories.AddRange(repositories.Values);
-                context.SaveChanges();
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-                transaction.Commit();
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 if (logger.IsEnabled(LogLevel.Information))
                 {
                     logger.LogInformation("Updating ModelRepoDatabase complete. Inserted {RepositoryCount} repositories.", repositories.Count);
@@ -83,13 +85,18 @@ public class DbUpdateService : BackgroundService
             logger.LogError(ex, "Unable to update ModelRepoDatabase");
             healthCheck.LastDbUpdateSuccessful = false;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            logger.LogInformation("Updating ModelRepoDatabase cancelled. The database keeps its previous content.");
+            throw;
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            await UpdateModelRepoDatabase().ConfigureAwait(false);
+            await UpdateModelRepoDatabase(stoppingToken).ConfigureAwait(false);
 
             var delayTime = GetTimeSpanUntilPreferedTime(DateTime.Now, preferredTime);
             if (logger.IsEnabled(LogLevel.Information))

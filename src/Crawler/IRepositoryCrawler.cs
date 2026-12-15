@@ -12,8 +12,9 @@ public interface IRepositoryCrawler
     /// Parse the repository tree from the root repository following subsidiary-Sites links only.
     /// </summary>
     /// <param name="options">The <see cref="RepositoryCrawlerOptions"/> that contain the repository at the root of the model repository tree and other configurations.</param>
+    /// <param name="cancellationToken">Stops the crawl. A request that times out only skips what it requested, but cancellation ends the whole crawl with an <see cref="OperationCanceledException"/>.</param>
     /// <returns>Dictionary containing all repositories found in tree. Repository host is used as key. Repositories contain all found information. Root repository contains full tree. </returns>
-    Task<IDictionary<string, Repository>> CrawlModelRepositories(RepositoryCrawlerOptions options);
+    Task<IDictionary<string, Repository>> CrawlModelRepositories(RepositoryCrawlerOptions options, CancellationToken cancellationToken);
 
     /// <summary>
     /// Fetches the INTERLIS files from the <paramref name="repositories"/>. Files are identified by their MD5 hash and only downloaded if not already contained in <paramref name="existingFiles"/>.
@@ -21,5 +22,6 @@ public interface IRepositoryCrawler
     /// </summary>
     /// <param name="existingFiles">The <see cref="InterlisFile"/>s previously fetched.</param>
     /// <param name="repositories">The repositories to fetch the files for.</param>
-    Task FetchInterlisFiles(IEnumerable<InterlisFile> existingFiles, IEnumerable<Repository> repositories);
+    /// <param name="cancellationToken">Stops fetching. A download that times out only leaves its model without file content, but cancellation ends the whole operation with an <see cref="OperationCanceledException"/>.</param>
+    Task FetchInterlisFiles(IEnumerable<InterlisFile> existingFiles, IEnumerable<Repository> repositories, CancellationToken cancellationToken);
 }

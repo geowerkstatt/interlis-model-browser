@@ -15,11 +15,11 @@ public class RepositoryCrawler : IRepositoryCrawler
     public RepositoryCrawler(ILogger<RepositoryCrawler> logger, IHttpClientFactory httpClientFactory)
     {
         this.logger = logger;
-        httpClient = httpClientFactory.CreateClient();
+        httpClient = httpClientFactory.CreateClient(RepositoryCrawlerServiceCollectionExtensions.HttpClientName);
     }
 
     /// <inheritdoc />
-    public async Task FetchInterlisFiles(IEnumerable<InterlisFile> existingFiles, IEnumerable<Repository> repositories)
+    public async Task FetchInterlisFiles(IEnumerable<InterlisFile> existingFiles, IEnumerable<Repository> repositories, CancellationToken cancellationToken)
     {
         var allFiles = existingFiles.ToDictionary(f => f.MD5, StringComparer.OrdinalIgnoreCase);
         foreach (var repository in repositories)
@@ -34,7 +34,7 @@ public class RepositoryCrawler : IRepositoryCrawler
                 }
 
                 var modelFileUrl = model.ModelRepository.Uri.Append(model.File);
-                file = await FetchInterlisFile(modelFileUrl).ConfigureAwait(false);
+                file = await FetchInterlisFile(modelFileUrl, cancellationToken).ConfigureAwait(false);
                 if (file != null)
                 {
                     if (!allFiles.TryAdd(file.MD5, file))
@@ -57,7 +57,7 @@ public class RepositoryCrawler : IRepositoryCrawler
     }
 
     /// <inheritdoc />
-    public async Task<IDictionary<string, Repository>> CrawlModelRepositories(RepositoryCrawlerOptions options)
+    public async Task<IDictionary<string, Repository>> CrawlModelRepositories(RepositoryCrawlerOptions options, CancellationToken cancellationToken)
     {
         modelRepositories = new ConcurrentDictionary<string, Repository>();
 
@@ -80,12 +80,18 @@ public class RepositoryCrawler : IRepositoryCrawler
             }
         }
 
-        await CrawlRepositories(rootRepositoryUri, ignoreList, null).ConfigureAwait(false);
+        await CrawlRepositories(rootRepositoryUri, ignoreList, null, cancellationToken).ConfigureAwait(false);
         return modelRepositories;
     }
 
-    private async Task<Repository?> CrawlRepositories(Uri rootRepositoryUri, List<Uri> ignoreList, Repository? parent)
+    private async Task<Repository?> CrawlRepositories(Uri rootRepositoryUri, List<Uri> ignoreList, Repository? parent, CancellationToken cancellationToken)
     {
+        if (!rootRepositoryUri.IsHttpOrHttps())
+        {
+            logger.LogWarning("Repository <{RepositoryUri}> is skipped: only http and https are allowed.", rootRepositoryUri);
+            return null;
+        }
+
         if (IsIgnored(rootRepositoryUri, ignoreList))
         {
             if (logger.IsEnabled(LogLevel.Debug))
@@ -96,7 +102,7 @@ public class RepositoryCrawler : IRepositoryCrawler
             return null;
         }
 
-        rootRepositoryUri = await PreferHttpsIfAvailable(rootRepositoryUri).ConfigureAwait(false);
+        rootRepositoryUri = await PreferHttpsIfAvailable(rootRepositoryUri, cancellationToken).ConfigureAwait(false);
 
         if (modelRepositories.TryGetValue(rootRepositoryUri.AbsoluteUri, out var existingRepository))
         {
@@ -108,13 +114,13 @@ public class RepositoryCrawler : IRepositoryCrawler
             return existingRepository;
         }
 
-        var (root, subsidiarys) = await AnalyseRepository(rootRepositoryUri, parent).ConfigureAwait(false);
+        var (root, subsidiarys) = await AnalyseRepository(rootRepositoryUri, parent, cancellationToken).ConfigureAwait(false);
         if (root is not null && modelRepositories.TryAdd(rootRepositoryUri.AbsoluteUri, root))
         {
             var subsidiarySites = new HashSet<Repository>();
             foreach (var subsidiary in subsidiarys)
             {
-                var subsidiaryRepository = await CrawlRepositories(subsidiary, ignoreList, root).ConfigureAwait(false);
+                var subsidiaryRepository = await CrawlRepositories(subsidiary, ignoreList, root, cancellationToken).ConfigureAwait(false);
                 if (subsidiaryRepository != null)
                 {
                     subsidiarySites.Add(subsidiaryRepository);
@@ -127,13 +133,13 @@ public class RepositoryCrawler : IRepositoryCrawler
         return root;
     }
 
-    private async Task<(Repository? Repository, IEnumerable<Uri> SubsidiaryRepositories)> AnalyseRepository(Uri repositoryUri, Repository? parent = null)
+    private async Task<(Repository? Repository, IEnumerable<Uri> SubsidiaryRepositories)> AnalyseRepository(Uri repositoryUri, Repository? parent, CancellationToken cancellationToken)
     {
         try
         {
-            var ilisiteTask = ParseIlisite(repositoryUri);
-            var modelsTask = CrawlIlimodels(repositoryUri);
-            var metadatasTask = CrawlIlidata(repositoryUri);
+            var ilisiteTask = ParseIlisite(repositoryUri, cancellationToken);
+            var modelsTask = CrawlIlimodels(repositoryUri, cancellationToken);
+            var metadatasTask = CrawlIlidata(repositoryUri, cancellationToken);
 
             var ilisite = await ilisiteTask.ConfigureAwait(false);
             var models = await modelsTask.ConfigureAwait(false);
@@ -164,26 +170,41 @@ public class RepositoryCrawler : IRepositoryCrawler
                 model.ModelRepository = repository;
             }
 
-            var subsidiaryRepositories = ilisite.subsidiarySites?
-                    .Where(location => location?.value is not null)
-                    .Select(location => new Uri(location.value!))
-                    .ToList() ?? Enumerable.Empty<Uri>();
-
-            return (repository, subsidiaryRepositories);
+            return (repository, GetSubsidiarySiteUris(ilisite, repositoryUri));
         }
-        catch (Exception ex) when (ex is HttpRequestException || ex is InvalidOperationException || ex is OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException || ex is InvalidOperationException || IsTimeout(ex, cancellationToken))
         {
             logger.LogError(ex, "Analysis of {Repository} failed.", repositoryUri);
             return (null, Enumerable.Empty<Uri>());
         }
     }
 
-    private async Task<ISet<Catalog>> CrawlIlidata(Uri repositoryUri)
+    private List<Uri> GetSubsidiarySiteUris(Site ilisite, Uri repositoryUri)
+    {
+        var subsidiarySiteUris = new List<Uri>();
+        foreach (var location in ilisite.subsidiarySites ?? [])
+        {
+            if (location?.value is null) continue;
+
+            if (Uri.TryCreate(location.value, UriKind.Absolute, out var subsidiarySiteUri))
+            {
+                subsidiarySiteUris.Add(subsidiarySiteUri);
+            }
+            else
+            {
+                logger.LogWarning("Subsidiary site <{SubsidiarySite}> of <{Repository}> is skipped: it is not an absolute URI.", location.value, repositoryUri);
+            }
+        }
+
+        return subsidiarySiteUris;
+    }
+
+    private async Task<ISet<Catalog>> CrawlIlidata(Uri repositoryUri, CancellationToken cancellationToken)
     {
         var ilidataUri = GetIlidataUrl(repositoryUri);
         try
         {
-            using (var ilidataStream = await GetStreamFromUrl(ilidataUri).ConfigureAwait(false))
+            using (var ilidataStream = await GetStreamFromUrl(ilidataUri, cancellationToken).ConfigureAwait(false))
             {
                 return RepositoryFilesDeserializer.ParseIliData(ilidataStream)
                     .Select(m => new Catalog
@@ -201,7 +222,7 @@ public class RepositoryCrawler : IRepositoryCrawler
                     .ToHashSet();
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException || IsTimeout(ex, cancellationToken))
         {
             logger.LogWarning(ex, "Could not analyse {IliDataUri}.", ilidataUri);
         }
@@ -209,10 +230,10 @@ public class RepositoryCrawler : IRepositoryCrawler
         return new HashSet<Catalog>();
     }
 
-    private async Task<ISet<Model>> CrawlIlimodels(Uri repositoryUri)
+    private async Task<ISet<Model>> CrawlIlimodels(Uri repositoryUri, CancellationToken cancellationToken)
     {
         var ilimodelsUri = GetIlimodelsUrl(repositoryUri);
-        using (var ilimodelsStream = await GetStreamFromUrl(ilimodelsUri).ConfigureAwait(false))
+        using (var ilimodelsStream = await GetStreamFromUrl(ilimodelsUri, cancellationToken).ConfigureAwait(false))
         {
             var models = RepositoryFilesDeserializer.ParseIliModels(ilimodelsStream)
                 .Select(model => new Model
@@ -237,16 +258,16 @@ public class RepositoryCrawler : IRepositoryCrawler
         }
     }
 
-    private async Task<Site?> ParseIlisite(Uri repositoryUri)
+    private async Task<Site?> ParseIlisite(Uri repositoryUri, CancellationToken cancellationToken)
     {
         var ilisiteUri = GetIlisiteUrl(repositoryUri);
-        using (var ilisiteStream = await GetStreamFromUrl(ilisiteUri).ConfigureAwait(false))
+        using (var ilisiteStream = await GetStreamFromUrl(ilisiteUri, cancellationToken).ConfigureAwait(false))
         {
             return RepositoryFilesDeserializer.ParseIliSite(ilisiteStream);
         }
     }
 
-    private async Task<InterlisFile?> FetchInterlisFile(Uri fileUri)
+    private async Task<InterlisFile?> FetchInterlisFile(Uri fileUri, CancellationToken cancellationToken)
     {
         if (logger.IsEnabled(LogLevel.Debug))
         {
@@ -255,42 +276,43 @@ public class RepositoryCrawler : IRepositoryCrawler
 
         try
         {
-            var stream = await GetStreamFromUrl(fileUri).ConfigureAwait(false);
-            var md5 = await GetMD5FromStream(stream).ConfigureAwait(false);
+            var stream = await GetStreamFromUrl(fileUri, cancellationToken).ConfigureAwait(false);
+            var md5 = await GetMD5FromStream(stream, cancellationToken).ConfigureAwait(false);
             stream.Seek(0, SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
-            var content = reader.ReadToEnd();
+            var content = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
             return new InterlisFile
             {
                 MD5 = md5,
                 Content = content,
             };
         }
-        catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException || IsTimeout(ex, cancellationToken))
         {
             logger.LogError(ex, "Failed to download INTERLIS file <{URL}>", fileUri);
             return null;
         }
     }
 
-    private async Task<Stream> GetStreamFromUrl(Uri url)
+    private async Task<Stream> GetStreamFromUrl(Uri url, CancellationToken cancellationToken)
     {
-        var response = await httpClient.GetAsync(url).ConfigureAwait(false);
+        // Reading the whole response before returning makes HttpClient.MaxResponseContentBufferSize limit its size.
+        var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         var content = response.Content;
-        return await content.ReadAsStreamAsync().ConfigureAwait(false);
+        return await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<string> GetMD5FromStream(Stream stream)
+    internal async Task<string> GetMD5FromStream(Stream stream, CancellationToken cancellationToken)
     {
 #pragma warning disable CA5351 // Do Not Use Broken Cryptographic Algorithms
         using var md5 = MD5.Create();
 #pragma warning restore CA5351 // Do Not Use Broken Cryptographic Algorithms
-        var hash = await md5.ComputeHashAsync(stream).ConfigureAwait(false);
+        var hash = await md5.ComputeHashAsync(stream, cancellationToken).ConfigureAwait(false);
         return Convert.ToHexString(hash);
     }
 
-    private async Task<Uri> PreferHttpsIfAvailable(Uri uri)
+    private async Task<Uri> PreferHttpsIfAvailable(Uri uri, CancellationToken cancellationToken)
     {
         if (Uri.UriSchemeHttps.Equals(uri.Scheme, StringComparison.OrdinalIgnoreCase))
             return uri;
@@ -300,15 +322,23 @@ public class RepositoryCrawler : IRepositoryCrawler
             var httpsUri = new Uri(uri.OriginalString.Replace(Uri.UriSchemeHttp, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
             using (var request = new HttpRequestMessage(HttpMethod.Head, httpsUri))
             {
-                var response = await httpClient.SendAsync(request).ConfigureAwait(false);
+                using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
                 return response.IsSuccessStatusCode ? httpsUri : uri;
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException || IsTimeout(ex, cancellationToken))
         {
             return uri;
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="exception"/> ended a single request rather than the crawl. An
+    /// <see cref="OperationCanceledException"/> that was not requested through <paramref name="cancellationToken"/>
+    /// comes from <see cref="HttpClient.Timeout"/>: the request failed, but the crawl goes on.
+    /// </summary>
+    private static bool IsTimeout(Exception exception, CancellationToken cancellationToken)
+        => exception is OperationCanceledException && !cancellationToken.IsCancellationRequested;
 
     /// <summary>
     /// Check if the specified <paramref name="url"/> matches any of the URLs in the <paramref name="ignoreList"/>.

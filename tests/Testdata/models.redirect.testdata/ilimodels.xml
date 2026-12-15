@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TRANSFER xmlns="http://www.interlis.ch/INTERLIS2.3">
+  <HEADERSECTION SENDER="redirect-test" VERSION="2.3">
+    <MODELS>
+      <MODEL NAME="IliRepository20" VERSION="2020-04-17" URI="http://models.interlis.ch/core"/>
+    </MODELS>
+  </HEADERSECTION>
+  <DATASECTION>
+    <IliRepository20.RepositoryIndex BID="models.redirect.testdata">
+      <IliRepository20.RepositoryIndex.ModelMetadata TID="1">
+        <Name>Redirected_On_Same_Host</Name>
+        <SchemaLanguage>ili2_4</SchemaLanguage>
+        <File>SameHost.ili</File>
+        <Version>2026-12-15</Version>
+        <NameLanguage>en</NameLanguage>
+        <publishingDate>2026-12-15</publishingDate>
+      </IliRepository20.RepositoryIndex.ModelMetadata>
+      <IliRepository20.RepositoryIndex.ModelMetadata TID="2">
+        <Name>Redirected_To_Other_Host</Name>
+        <SchemaLanguage>ili2_4</SchemaLanguage>
+        <File>OtherHost.ili</File>
+        <Version>2026-12-15</Version>
+        <NameLanguage>en</NameLanguage>
+        <publishingDate>2026-12-15</publishingDate>
+      </IliRepository20.RepositoryIndex.ModelMetadata>
+    </IliRepository20.RepositoryIndex>
+  </DATASECTION>
+</TRANSFER>

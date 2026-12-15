@@ -1,10 +1,10 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ModelRepoBrowser.Crawler;
 using ModelRepoBrowser.Models;
 using ModelRepoBrowser.TestHelpers;
-using Moq;
 using RichardSzalay.MockHttp;
 using System.Net;
 using System.Text;
@@ -15,7 +15,7 @@ namespace ModelRepoBrowser;
 public class RepositoryCrawlerTest
 {
     private FakeLogger<RepositoryCrawler> logger;
-    private Mock<IHttpClientFactory> httpClientFactory;
+    private ServiceProvider crawlerServices;
     private RepositoryCrawler repositoryCrawler;
     private MockHttpMessageHandler mockHttp;
     private Dictionary<string, MockedRequest> mockRequests;
@@ -26,7 +26,7 @@ public class RepositoryCrawlerTest
         mockHttp = new MockHttpMessageHandler();
         mockRequests = SetupHttpMockFiles();
 
-        SetupRepositoryCrawlerInstance(mockHttp.ToHttpClient());
+        SetupRepositoryCrawlerInstance(mockHttp);
     }
 
     private Dictionary<string, MockedRequest> SetupHttpMockFiles()
@@ -51,26 +51,162 @@ public class RepositoryCrawlerTest
         return mockRequests;
     }
 
-    private void SetupRepositoryCrawlerInstance(HttpClient httpClient)
+    private void SetupRepositoryCrawlerInstance(HttpMessageHandler primaryHandler, Action<HttpClient>? configureClient = null)
     {
+        crawlerServices?.Dispose();
+        crawlerServices = CrawlerServices.Build(primaryHandler, configureClient);
         logger = new FakeLogger<RepositoryCrawler>();
-        httpClientFactory = new Mock<IHttpClientFactory>();
-        httpClientFactory
-            .Setup(cf => cf.CreateClient(""))
-            .Returns(httpClient);
-        repositoryCrawler = new RepositoryCrawler(logger, httpClientFactory.Object);
+        repositoryCrawler = new RepositoryCrawler(logger, crawlerServices.GetRequiredService<IHttpClientFactory>());
     }
 
     [TestCleanup]
     public void Cleanup()
     {
-        httpClientFactory.VerifyAll();
+        crawlerServices.Dispose();
+    }
+
+    private Task<IDictionary<string, Repository>> Crawl(string rootRepositoryUri, CancellationToken cancellationToken = default)
+        => repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = rootRepositoryUri }, cancellationToken);
+
+    private int CountLogs(LogLevel level, string messagePart)
+        => logger.Collector.GetSnapshot().Count(l => l.Level == level && l.Message.Contains(messagePart, StringComparison.Ordinal));
+
+    private static HttpResponseMessage Redirect(HttpStatusCode statusCode, string location)
+    {
+        var response = new HttpResponseMessage(statusCode);
+        response.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
+        return response;
+    }
+
+    [TestMethod]
+    public async Task CrawlerRejectsRepositoryFilesWithDtd()
+    {
+        var result = await Crawl("https://models.dtd.testdata");
+
+        result.AssertCount(0);
+    }
+
+    [TestMethod]
+    public async Task CrawlerSkipsSubsidiarySitesThatAreNotHttpOrHttps()
+    {
+        var result = await Crawl("https://models.schemes.testdata");
+
+        result.Keys
+            .AssertContains("https://models.schemes.testdata/")
+            .AssertContains("https://models.multiparent.testdata/")
+            .AssertCount(2);
+        Assert.AreEqual(1, CountLogs(LogLevel.Warning, "<file:///etc/passwd> is skipped: only http and https are allowed."));
+        Assert.AreEqual(1, CountLogs(LogLevel.Warning, "<ftp://models.multiparent.testdata/> is skipped: only http and https are allowed."));
+        Assert.AreEqual(1, CountLogs(LogLevel.Warning, "<not an absolute uri> of <https://models.schemes.testdata/> is skipped: it is not an absolute URI."));
+    }
+
+    [TestMethod]
+    public async Task CrawlerSkipsRootRepositoryThatIsNotHttpOrHttps()
+    {
+        var result = await Crawl("file:///etc/passwd");
+
+        result.AssertCount(0);
+        Assert.AreEqual(1, CountLogs(LogLevel.Warning, "<file:///etc/passwd> is skipped: only http and https are allowed."));
+    }
+
+    [TestMethod]
+    public async Task CrawlerDoesNotFollowRedirectsToOtherHosts()
+    {
+        mockHttp = new MockHttpMessageHandler();
+        mockHttp
+            .When("https://models.redirect.testdata/SameHost.ili")
+            .Respond(_ => Redirect(HttpStatusCode.MovedPermanently, "/Target.ili"));
+        mockHttp
+            .When("https://models.redirect.testdata/OtherHost.ili")
+            .Respond(_ => Redirect(HttpStatusCode.Found, "https://internal.testdata/Secret.ili"));
+        mockRequests = SetupHttpMockFiles();
+        SetupRepositoryCrawlerInstance(mockHttp);
+
+        var result = await Crawl("https://models.redirect.testdata");
+        await repositoryCrawler.FetchInterlisFiles([], result.Values, CancellationToken.None);
+
+        var expectedContent = await File.ReadAllTextAsync("./Testdata/models.redirect.testdata/Target.ili");
+        result.AssertSingleItem("https://models.redirect.testdata/", repository => repository.Models
+            .AssertSingleItem(m => m.Name == "Redirected_On_Same_Host", m => Assert.AreEqual(expectedContent, m.FileContent.Content))
+            .AssertSingleItem(m => m.Name == "Redirected_To_Other_Host", m => Assert.IsNull(m.FileContent))
+            .AssertCount(2));
+        Assert.AreEqual(0, mockHttp.GetMatchCount(mockRequests["https://internal.testdata/Secret.ili"]));
+        Assert.AreEqual(1, CountLogs(LogLevel.Error, "Failed to download INTERLIS file <https://models.redirect.testdata/OtherHost.ili>"));
+    }
+
+    [TestMethod]
+    public async Task CrawlerSkipsFilesLargerThanResponseLimit()
+    {
+        mockHttp = new MockHttpMessageHandler();
+        mockHttp
+            .When("https://models.multiparent.testdata/TwoModelsInOneFile.ili")
+            .Respond(_ => new HttpResponseMessage { Content = new StreamContent(new EndlessStream()) });
+        mockRequests = SetupHttpMockFiles();
+        SetupRepositoryCrawlerInstance(mockHttp);
+
+        var result = await Crawl("https://models.multiparent.testdata");
+        await repositoryCrawler.FetchInterlisFiles([], result.Values, CancellationToken.None);
+
+        result.Single().Value.Models
+            .AssertSingleItem(m => m.Name == "TwoModelsInOneFile_Model1", m => Assert.IsNull(m.FileContent))
+            .AssertSingleItem(m => m.Name == "TwoModelsInOneFile_Model2", m => Assert.IsNull(m.FileContent))
+            .AssertSingleItem(m => m.Name == "Test_Model_With_Correct_MD5", m => Assert.IsNotNull(m.FileContent));
+        Assert.IsTrue(CountLogs(LogLevel.Error, "Failed to download INTERLIS file <https://models.multiparent.testdata/TwoModelsInOneFile.ili>") > 0);
+    }
+
+    [TestMethod]
+    public async Task CrawlerSkipsFilesSlowerThanRequestTimeout()
+    {
+        mockHttp = new MockHttpMessageHandler();
+        mockHttp
+            .When("https://models.multiparent.testdata/TwoModelsInOneFile.ili")
+            .Respond(_ => new HttpResponseMessage { Content = new StreamContent(new StalledStream()) });
+        mockRequests = SetupHttpMockFiles();
+        SetupRepositoryCrawlerInstance(mockHttp, client => client.Timeout = TimeSpan.FromMilliseconds(500));
+
+        var result = await Crawl("https://models.multiparent.testdata");
+        await repositoryCrawler.FetchInterlisFiles([], result.Values, CancellationToken.None);
+
+        result.Single().Value.Models
+            .AssertSingleItem(m => m.Name == "TwoModelsInOneFile_Model1", m => Assert.IsNull(m.FileContent))
+            .AssertSingleItem(m => m.Name == "TwoModelsInOneFile_Model2", m => Assert.IsNull(m.FileContent))
+            .AssertSingleItem(m => m.Name == "Test_Model_With_Correct_MD5", m => Assert.IsNotNull(m.FileContent));
+        Assert.IsTrue(CountLogs(LogLevel.Error, "Failed to download INTERLIS file <https://models.multiparent.testdata/TwoModelsInOneFile.ili>") > 0);
+    }
+
+    [TestMethod]
+    public async Task CrawlStopsWhenCancelledDuringRequest()
+    {
+        var stalledIlisite = new StalledStream();
+        mockHttp = new MockHttpMessageHandler();
+        mockHttp
+            .When("https://models.interlis.testdata/ilisite.xml")
+            .Respond(_ => new HttpResponseMessage { Content = new StreamContent(stalledIlisite) });
+        mockRequests = SetupHttpMockFiles();
+        SetupRepositoryCrawlerInstance(mockHttp);
+        using var cancellation = new CancellationTokenSource();
+
+        var crawl = Crawl("https://models.interlis.testdata", cancellation.Token);
+        await stalledIlisite.ReadStarted.WaitAsync(TimeSpan.FromSeconds(10));
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => crawl);
+    }
+
+    [TestMethod]
+    public async Task FetchInterlisFilesStopsWhenCancelled()
+    {
+        var result = await Crawl("https://models.multiparent.testdata");
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => repositoryCrawler.FetchInterlisFiles([], result.Values, cancellation.Token));
     }
 
     [TestMethod]
     public async Task CrawlerFindsAllRepositoriesInTree()
     {
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" }, CancellationToken.None);
         Assert.IsNotNull(result);
         result
             .AssertSingleItem("https://models.interlis.testdata/", AssertModelsInterlisCh)
@@ -82,7 +218,7 @@ public class RepositoryCrawlerTest
     [TestMethod]
     public async Task CrawlerProducesErrorLogsIfIlisiteXmlIsNotFound()
     {
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://undefined.models.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://undefined.models.testdata" }, CancellationToken.None);
         Assert.IsNotNull(result);
         result.AssertCount(0);
         Assert.AreEqual(1, logger.Collector.GetSnapshot().Count(l => l.Level == LogLevel.Error && l.Message.Contains("Analysis of https://undefined.models.testdata/ failed.")));
@@ -91,7 +227,7 @@ public class RepositoryCrawlerTest
     [TestMethod]
     public async Task CrawlerProducesWarningLogsIfIlidataXmlIsNotFound()
     {
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" }, CancellationToken.None);
         Assert.IsNotNull(result);
         result.Keys
             .AssertContains("https://models.interlis.testdata/")
@@ -181,8 +317,8 @@ public class RepositoryCrawlerTest
             .Expect("https://models.interlis.testdata/ilidata.xml")
             .Respond(HttpStatusCode.NotFound);
 
-        SetupRepositoryCrawlerInstance(mockHttp.ToHttpClient());
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "http://models.interlis.testdata" });
+        SetupRepositoryCrawlerInstance(mockHttp);
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "http://models.interlis.testdata" }, CancellationToken.None);
 
         result.AssertCount(0);
         mockHttp.VerifyNoOutstandingExpectation();
@@ -205,8 +341,8 @@ public class RepositoryCrawlerTest
             .Expect("http://models.interlis.testdata/ilidata.xml")
             .Respond(HttpStatusCode.NotFound);
 
-        SetupRepositoryCrawlerInstance(mockHttp.ToHttpClient());
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "http://models.interlis.testdata" });
+        SetupRepositoryCrawlerInstance(mockHttp);
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "http://models.interlis.testdata" }, CancellationToken.None);
 
         result.AssertCount(0);
         mockHttp.VerifyNoOutstandingExpectation();
@@ -215,7 +351,7 @@ public class RepositoryCrawlerTest
     [TestMethod]
     public async Task CrawlerSkipsMultipleOccurences()
     {
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" }, CancellationToken.None);
         result
             .AssertSingleItem("https://models.multiparent.testdata/", AssertModelsMultiparentCh)
             .AssertCount(3)
@@ -258,9 +394,9 @@ public class RepositoryCrawlerTest
             .Respond("application/xml", new MemoryStream(Encoding.UTF8.GetBytes("Bad Formatted xml stream")));
 
         SetupHttpMockFiles();
-        SetupRepositoryCrawlerInstance(mockHttp.ToHttpClient());
+        SetupRepositoryCrawlerInstance(mockHttp);
 
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" }, CancellationToken.None);
         result
             .AssertCount(2)
             .AssertAllNotNull();
@@ -269,11 +405,11 @@ public class RepositoryCrawlerTest
     [TestMethod]
     public async Task CrawlerCompletesMissingMD5()
     {
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.multiparent.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.multiparent.testdata" }, CancellationToken.None);
         Assert.IsNotNull(result);
         result.AssertCount(1).Single().Value.Models.AssertCount(7);
 
-        await repositoryCrawler.FetchInterlisFiles(Enumerable.Empty<InterlisFile>(), result.Values);
+        await repositoryCrawler.FetchInterlisFiles(Enumerable.Empty<InterlisFile>(), result.Values, CancellationToken.None);
         Assert.IsNotNull(result);
         result.AssertCount(1);
 
@@ -294,11 +430,11 @@ public class RepositoryCrawlerTest
     [TestMethod]
     public async Task CrawlerFetchesFileOnce()
     {
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.multiparent.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.multiparent.testdata" }, CancellationToken.None);
         Assert.IsNotNull(result);
         result.AssertCount(1).Single().Value.Models.AssertCount(7);
 
-        await repositoryCrawler.FetchInterlisFiles(Enumerable.Empty<InterlisFile>(), result.Values);
+        await repositoryCrawler.FetchInterlisFiles(Enumerable.Empty<InterlisFile>(), result.Values, CancellationToken.None);
         Assert.IsNotNull(result);
         result.AssertCount(1);
 
@@ -309,12 +445,12 @@ public class RepositoryCrawlerTest
     [TestMethod]
     public async Task CrawlerUsesExistingFile()
     {
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.multiparent.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.multiparent.testdata" }, CancellationToken.None);
         Assert.IsNotNull(result);
         result.AssertCount(1).Single().Value.Models.AssertCount(7);
 
         var expectedContent = "Expected Content NISECTIOUSIS";
-        await repositoryCrawler.FetchInterlisFiles([new InterlisFile { MD5 = "17DD3681A880848BAEF146904991C36B", Content = expectedContent }], result.Values);
+        await repositoryCrawler.FetchInterlisFiles([new InterlisFile { MD5 = "17DD3681A880848BAEF146904991C36B", Content = expectedContent }], result.Values, CancellationToken.None);
         Assert.IsNotNull(result);
         result.AssertCount(1);
 
@@ -327,7 +463,7 @@ public class RepositoryCrawlerTest
     [TestMethod]
     public async Task ReplacedCatalogsReferencedByPrecurserVersionAreDiscarded()
     {
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.geo.admin.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.geo.admin.testdata" }, CancellationToken.None);
 
         result.AssertSingleItem("https://models.geo.admin.testdata/", repository =>
         {
@@ -357,11 +493,12 @@ public class RepositoryCrawlerTest
     [TestMethod]
     public async Task IgnoreList()
     {
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions
+        var options = new RepositoryCrawlerOptions
         {
             RootRepositoryUri = "https://models.interlis.testdata",
             RepositoryIgnoreList = { "http://models.geo.admin.testdata", "http://models.multiparent.testdata/", "https://models.interlis.testdata/only/sub/path/ignored" },
-        });
+        };
+        var result = await repositoryCrawler.CrawlModelRepositories(options, CancellationToken.None);
 
         Assert.IsNotNull(result);
         result
@@ -386,9 +523,9 @@ public class RepositoryCrawlerTest
             .Throw(new OperationCanceledException());
 
         SetupHttpMockFiles();
-        SetupRepositoryCrawlerInstance(mockHttp.ToHttpClient());
+        SetupRepositoryCrawlerInstance(mockHttp);
 
-        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" });
+        var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" }, CancellationToken.None);
         Assert.IsNotNull(result);
         result.Keys
             .AssertContains("https://models.interlis.testdata/")

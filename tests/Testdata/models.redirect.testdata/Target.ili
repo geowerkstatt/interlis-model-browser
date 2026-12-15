@@ -1,0 +1,7 @@
+INTERLIS 2.4;
+
+MODEL Target_V1 (en)
+  AT "https://models.redirect.testdata"
+  VERSION "2026-12-15" =
+
+END Target_V1.
