@@ -9,6 +9,8 @@ on:
         description: "Tag name"
         required: true
 
+permissions: {}
+
 env:
   REGISTRY: ghcr.io
   TAG_NAME: ${{ github.event.inputs.TAG_NAME || github.event.release.tag_name }}
@@ -16,47 +18,39 @@ env:
 jobs:
   retag-docker-image:
     runs-on: ubuntu-latest
-    name: Push updated Docker image
+    name: Tag the pre-release Docker image as latest
+    permissions:
+      packages: write # add the latest tag on ghcr.io
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set environment variables
-        run: |
-          echo VERSION=${TAG_NAME#v} >> $GITHUB_ENV
-          echo IMAGE_NAME=$REGISTRY/$(echo ${GITHUB_REPOSITORY,,}) >> $GITHUB_ENV
-          echo COMMITED_AT=$(git show -s --format=%cI `git rev-parse HEAD`) >> $GITHUB_ENV
-          echo REVISION=$(git rev-parse --short HEAD) >> $GITHUB_ENV
-
-      - name: Collect Docker image metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.IMAGE_NAME }}
-          labels: |
-            org.opencontainers.image.created=${{ env.COMMITED_AT }}
-            org.opencontainers.image.version=v${{ env.VERSION }}
-            org.opencontainers.image.maintainer=GeoWerkstatt GmbH <support@geowerkstatt.ch>
-          tags: |
-            type=semver,pattern=v{{version}}
-
       - name: Log in to the GitHub container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{ github.repository_owner  }}
+          username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          push: true
-          build-args: |
-            VERSION=${{ env.VERSION }}
-            REVISION=${{ env.REVISION }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:edge
-          cache-to: type=inline
+      # Copies the manifest that the pre-release pushed instead of rebuilding, so :latest has
+      # the digest that ran as :edge, attestations included. --prefer-index=false keeps a
+      # single-manifest image byte for byte instead of wrapping it in a new index.
+      - name: Tag the pre-release image as latest
+        shell: bash
+        run: |
+          image="$REGISTRY/${GITHUB_REPOSITORY,,}"
+          digest_of() {
+            docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq --exit-status --raw-output '.digest'
+          }
+
+          if ! digest=$(digest_of "$image:$TAG_NAME"); then
+            echo "::error::Image $image:$TAG_NAME not found. Only pre-releases that pushed a version-tagged image can be released."
+            exit 1
+          fi
+
+          docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image@$digest"
+
+          latest_digest=$(digest_of "$image:latest")
+          if [ "$latest_digest" != "$digest" ]; then
+            echo "::error::$image:latest has digest $latest_digest, expected $digest."
+            exit 1
+          fi
+          echo "Tagged $image:$TAG_NAME as latest: $digest" >> "$GITHUB_STEP_SUMMARY"
