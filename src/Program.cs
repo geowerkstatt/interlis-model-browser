@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using ModelRepoBrowser;
 using ModelRepoBrowser.Crawler;
+using ModelRepoBrowser.Security;
 using Npgsql;
 using System.Reflection;
 using System.Text.Json.Serialization;
@@ -49,10 +50,16 @@ builder.Services.AddHealthChecks()
 
 builder.Services.Configure<RouteOptions>(options => options.LowercaseUrls = true);
 
+builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
+builder.Services.AddSearchRateLimiting(builder.Configuration);
+
 var app = builder.Build();
 
 var loggerFactory = app.Services.GetRequiredService<ILoggerFactory>();
 NpgsqlLoggingConfiguration.InitializeLogging(loggerFactory);
+
+app.UseForwardedHeaders();
+app.UseSecurityHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -62,6 +69,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseSwagger(options =>
 {
     options.RouteTemplate = "api/{documentName}/swagger.json";
