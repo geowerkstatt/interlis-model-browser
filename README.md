@@ -14,7 +14,7 @@ Folgende Komponenten müssen auf dem Entwicklungsrechner installiert sein:
 * Git
 * Docker
 * .NET 10 SDK in der Version aus [global.json](./global.json) (neuere Patches desselben Feature-Bands werden ebenfalls akzeptiert)
-* Node.js 22 LTS
+* Node.js 24 LTS
 * Eine Entwicklungsumgebung mit .NET-10-Unterstützung, z.B. Visual Studio 2026 oder Visual Studio Code
 
 ## Projekt für die Entwicklung starten
