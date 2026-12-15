@@ -98,8 +98,14 @@ npm run cy     # Cypress interaktiv, erwartet einen laufenden Entwicklungsserver
 | `ConnectionStrings:RepoBrowserContext` | Verbindung zur PostgreSQL-Datenbank. Standard: lokale Datenbank aus `docker-compose.yml`       |
 | `Crawler:RootRepositoryUri`            | Repository, ab dem eingelesen wird. Standard: `https://models.interlis.ch/`                    |
 | `Crawler:RepositoryIgnoreList`         | Liste von Repository-URLs, die beim Einlesen samt Unterpfaden übersprungen werden              |
+| `SearchQueries:RetentionDays`          | Anzahl Tage, die Suchanfragen in der Tabelle `SearchQueries` aufbewahrt werden. Ältere löscht der tägliche Lauf. Standard: `365` |
+| `RateLimiting:Search:BurstLimit`, `RateLimiting:Search:PermitsPerMinute` | Anfragen an `/search`, die ein Client auf einmal bzw. im Mittel pro Minute senden darf. Danach antwortet die API mit `429`. Standard: `60`, `60` |
+| `RateLimiting:Suggest:BurstLimit`, `RateLimiting:Suggest:PermitsPerMinute` | Dasselbe für `/search/suggest`, das die Suche bei jedem Tastendruck aufruft. Standard: `200`, `600` |
+| `ForwardedHeaders:TrustedNetworks`     | Netzwerke der Reverse Proxies (CIDR), deren `X-Forwarded-For` und `X-Forwarded-Proto` übernommen werden. Als Client gilt die erste Adresse von rechts ausserhalb dieser Netzwerke. Eine gesetzte Liste ersetzt den Standard. Standard: private Netzwerke und Loopback (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`, `::1/128`, `fc00::/7`) |
 
 Alle Einstellungen lassen sich auch als Umgebungsvariablen setzen, dabei wird `:` durch `__` ersetzt (z.B. `Crawler__RootRepositoryUri`).
+
+Die Limiten gelten pro Client-Adresse, bei IPv6 pro /64-Netz. Hinter einem Reverse Proxy, der nicht aus einem privaten Netz zugreift, muss `ForwardedHeaders:TrustedNetworks` dessen Netz enthalten, sonst teilen sich alle Clients die Adresse des Proxys und damit ein Limit.
 
 ## Neue Version erstellen
 
