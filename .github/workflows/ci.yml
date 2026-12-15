@@ -15,12 +15,12 @@ jobs:
         run: docker compose up -d db
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -39,3 +39,43 @@ jobs:
         run: npm run lint
       - working-directory: ./src/ClientApp
         run: npm test
+
+  smoke-test:
+    runs-on: ubuntu-latest
+    name: Start Docker image and check endpoints
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Start db
+        run: docker compose up -d db
+
+      - name: Build Docker image
+        run: docker compose build ilimodels
+
+      # The app exits if it cannot create the database schema at startup.
+      - name: Wait for db
+        run: |
+          for attempt in $(seq 1 30); do
+            docker compose exec -T db pg_isready -U postgres && exit 0
+            sleep 2
+          done
+          exit 1
+
+      - name: Start app
+        run: docker compose up -d ilimodels
+
+      - name: Wait for app
+        run: curl -fsS --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8080/version
+
+      # /health stays unhealthy until a crawl has filled the database, so it is not checked here.
+      - name: Check endpoints
+        run: |
+          curl -fsS -o /dev/null http://localhost:8080/
+          curl -fsS -o /dev/null http://localhost:8080/api/v1/swagger.json
+          curl -fsS -o /dev/null "http://localhost:8080/search?query=test"
+
+      - name: Show app logs
+        if: failure()
+        run: docker compose logs ilimodels
