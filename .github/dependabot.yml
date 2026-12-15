@@ -23,6 +23,11 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # The Swashbuckle packages must share one version, otherwise Swagger fails at runtime.
+      # This group also takes major updates and comes first, so it wins over the group below.
+      swashbuckle:
+        patterns:
+          - "Swashbuckle.*"
       nuget-minor-and-patch:
         update-types:
           - minor
