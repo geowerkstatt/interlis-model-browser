@@ -71,15 +71,14 @@ Die Applikation ist danach unter http://localhost:8080 erreichbar.
 
 ## Tests und Linting
 
-Die [CI](./.github/workflows/ci.yml) führt bei jedem Push die folgenden Schritte aus. Für die Backend-Tests muss die Datenbank laufen (`docker compose up -d db`).
+Die [CI](./.github/workflows/ci.yml) führt bei jedem Push die folgenden Schritte aus.
 
 ```sh
 dotnet build ModelRepoBrowser.sln /warnaserror
 dotnet test ModelRepoBrowser.sln
 ```
 
-> [!WARNING]
-> Die Backend-Tests löschen die Datenbank `repobrowser` und befüllen sie neu mit Testdaten. Es ist dieselbe Datenbank, die die Applikation in der Entwicklung verwendet.
+Für die Backend-Tests muss Docker laufen. Die Tests starten mit [Testcontainers](https://dotnet.testcontainers.org/) für jeden Testlauf einen eigenen PostgreSQL-Container mit dem Image des Dienstes `db` aus `docker-compose.yml`, befüllen ihn mit Testdaten und entfernen ihn danach wieder. Die Datenbank aus `docker-compose.yml` wird dafür nicht benötigt, und die Entwicklungsdatenbank `repobrowser` bleibt unverändert.
 
 Die CI baut mit `/warnaserror`: Warnungen der Code-Analyse (StyleCop, [.editorconfig](./.editorconfig)) lassen den Build fehlschlagen, auch wenn er lokal ohne diesen Schalter durchläuft.
 
