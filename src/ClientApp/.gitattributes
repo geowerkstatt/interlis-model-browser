@@ -1,0 +1,6 @@
+# Oxfmt only writes LF line endings, so Windows checkouts must use LF too for `npm run lint` to pass there.
+*.js   text eol=lf
+*.jsx  text eol=lf
+*.mjs  text eol=lf
+*.json text eol=lf
+*.css  text eol=lf
