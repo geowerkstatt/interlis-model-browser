@@ -71,6 +71,22 @@ public class ForwardedHeadersExtensionsTest
     }
 
     [TestMethod]
+    [DataRow("100.64.12.3")]
+    [DataRow("169.254.7.1")]
+    [DataRow("fe80::1")]
+    public async Task TrustsProxyInSharedOrLinkLocalNetwork(string proxy)
+    {
+        // Arrange: the pod network of the cluster is not documented and may use these ranges.
+        var context = CreateContext(proxy, $"198.51.100.23, 203.0.113.7, {LoadBalancer}");
+
+        // Act
+        await ApplyForwardedHeaders(context);
+
+        // Assert
+        Assert.AreEqual(IPAddress.Parse("203.0.113.7"), context.Connection.RemoteIpAddress);
+    }
+
+    [TestMethod]
     public async Task IgnoresHeadersFromPublicPeer()
     {
         // Arrange: a client that connects directly cannot choose its address.
@@ -101,8 +117,8 @@ public class ForwardedHeadersExtensionsTest
     public async Task ConfiguredNetworksReplaceDefaults()
     {
         // Arrange
-        var configuration = new Dictionary<string, string?> { [$"{ForwardedHeadersExtensions.TrustedNetworksKey}:0"] = "100.64.0.0/10" };
-        var fromConfiguredNetwork = CreateContext("100.64.3.3", "203.0.113.7");
+        var configuration = new Dictionary<string, string?> { [$"{ForwardedHeadersExtensions.TrustedNetworksKey}:0"] = "198.51.100.0/24" };
+        var fromConfiguredNetwork = CreateContext("198.51.100.10", "203.0.113.7");
         var fromDefaultNetwork = CreateContext(TraefikPod, "203.0.113.7");
 
         // Act
@@ -124,6 +140,26 @@ public class ForwardedHeadersExtensionsTest
 
         // Act and Assert
         Assert.ThrowsExactly<InvalidOperationException>(() => new ServiceCollection().AddTrustedForwardedHeaders(configuration));
+    }
+
+    [TestMethod]
+    [DataRow("0.0.0.0/0")]
+    [DataRow("::/0")]
+    public void NetworkWithEveryAddressThrows(string network)
+    {
+        // Arrange
+        var configuration = BuildConfiguration(new Dictionary<string, string?>
+        {
+            [$"{ForwardedHeadersExtensions.TrustedNetworksKey}:0"] = "10.0.0.0/8",
+            [$"{ForwardedHeadersExtensions.TrustedNetworksKey}:1"] = network,
+        });
+
+        // Act
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => new ServiceCollection().AddTrustedForwardedHeaders(configuration));
+
+        // Assert
+        StringAssert.Contains(exception.Message, network);
+        StringAssert.Contains(exception.Message, "every address");
     }
 
     private static DefaultHttpContext CreateContext(string remoteAddress, string forwardedFor, string? forwardedProto = null)
