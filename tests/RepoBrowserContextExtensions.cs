@@ -10,7 +10,7 @@ public static class RepoBrowserContextExtensions
     {
         using var transaction = context.Database.BeginTransaction();
 
-        var referenceDate = DateTime.Parse("01.01.2022 00:00:00", new CultureInfo("de_CH", false));
+        var referenceDate = new DateTime(2022, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
         var schemaLanguages = new[] { "ili2_4", "ili1", "ili2_2", "ili2_3" };
 
