@@ -37,6 +37,11 @@ jobs:
           echo COMMITED_AT=$(git show -s --format=%cI `git rev-parse HEAD`) >> $GITHUB_ENV
           echo REVISION=$(git rev-parse --short HEAD) >> $GITHUB_ENV
 
+      # Before the image is pushed, so that a CHANGELOG.md without an Unreleased section
+      # stops the run before it publishes anything.
+      - name: Collect the release notes from CHANGELOG.md
+        run: awk -f .github/scripts/unreleased-entries.awk CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+
       - name: Collect Docker image metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -83,5 +88,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "$VERSION" \
-            --notes "" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
             --prerelease

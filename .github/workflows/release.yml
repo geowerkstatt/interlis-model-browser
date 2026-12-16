@@ -43,3 +43,73 @@ jobs:
         run: |
           image="$REGISTRY/${GITHUB_REPOSITORY,,}"
           docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image:$TAG_NAME"
+
+  mark-version-as-released:
+    runs-on: ubuntu-latest
+    name: Mark the version as released in CHANGELOG.md and its release notes
+    timeout-minutes: 10
+    permissions:
+      contents: write # replace the release notes; GEOW_BOT_TOKEN pushes the branch and opens the pull request
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0 # includes the release's tag, to read CHANGELOG.md as of the released commit
+          persist-credentials: false
+
+      # Moves only the entries the released commit listed, so entries merged to main after it
+      # stay unreleased, and leaves out those an earlier release on main lists already.
+      # Pre-releases from before CHANGELOG.md existed have nothing to move.
+      - name: Move the released entries under a heading for the version
+        id: changelog
+        run: |
+          if ! git rev-parse --verify --quiet "refs/tags/$TAG_NAME^{commit}" > /dev/null; then
+            echo "::error::There is no tag $TAG_NAME."
+            exit 1
+          fi
+          if ! git cat-file -e "refs/tags/$TAG_NAME:CHANGELOG.md" 2>/dev/null; then
+            echo "::notice::$TAG_NAME has no CHANGELOG.md, so there are no entries to mark as released."
+            exit 0
+          fi
+          if grep -q "^## $TAG_NAME - " CHANGELOG.md; then
+            echo "::notice::CHANGELOG.md on main already has a section for $TAG_NAME."
+            exit 0
+          fi
+          git show "refs/tags/$TAG_NAME:CHANGELOG.md" > "$RUNNER_TEMP/released-changelog.md"
+          awk -v version="$TAG_NAME" -v date="$(TZ=Europe/Zurich date +%F)" -v notes_file="$RUNNER_TEMP/release-notes.md" \
+            -f .github/scripts/mark-as-released.awk "$RUNNER_TEMP/released-changelog.md" CHANGELOG.md > "$RUNNER_TEMP/CHANGELOG.md"
+          mv "$RUNNER_TEMP/CHANGELOG.md" CHANGELOG.md
+          if git diff --quiet; then
+            echo "::notice::$TAG_NAME lists no entries that an earlier release has not listed already, so CHANGELOG.md stays as it is."
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # The pre-release got its notes when it was built, possibly before the entries of a
+      # version released in the meantime were moved out of the Unreleased section.
+      - name: Replace the release notes with the entries of the version
+        if: steps.changelog.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      - name: Push the change and open the pull request
+        if: steps.changelog.outputs.changed == 'true'
+        env:
+          # A push with GITHUB_TOKEN would not start the CI workflow on the branch.
+          GH_TOKEN: ${{ secrets.GEOW_BOT_TOKEN }}
+        run: |
+          branch="mark-version-${TAG_NAME#v}-as-released"
+          message="Mark version ${TAG_NAME#v} as released"
+          git switch --create "$branch"
+          git -c user.name="GeoWerkstatt-Build" -c user.email="office@geowerkstatt.ch" commit --all --message "$message"
+          gh auth setup-git
+          # The branch belongs to this job: a rerun replaces the commit of an earlier run and
+          # updates its pull request instead of opening a second one.
+          git push --force origin "$branch"
+          if [ "$(gh pr list --head "$branch" --state open --json number --jq length)" = 0 ]; then
+            gh pr create --base main --head "$branch" --title "$message" \
+              --body "Moves the entries of \`CHANGELOG.md\` released in $TAG_NAME under a heading for that version."
+          fi
