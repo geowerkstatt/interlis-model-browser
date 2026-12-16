@@ -180,8 +180,9 @@ export function Home() {
                 variant="outlined"
                 {...register("searchInput")}
                 slotProps={{
+                  ...params.slotProps,
                   input: {
-                    ...params.InputProps,
+                    ...params.slotProps.input,
                     style: {
                       padding: 10,
                     },

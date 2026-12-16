@@ -29,7 +29,7 @@ test("shows and hides columns of the table view with the column chooser", async 
   await expect(table.getByRole("columnheader", { name: "Herausgeber" })).toBeVisible();
   await expect(table.getByRole("columnheader", { name: "Titel" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Zeige Spaltenauswahl" }).click();
+  await page.getByRole("button", { name: "Spalten" }).click();
   await page.getByRole("checkbox", { name: "Titel" }).check();
   await page.getByRole("checkbox", { name: "Herausgeber" }).uncheck();
 

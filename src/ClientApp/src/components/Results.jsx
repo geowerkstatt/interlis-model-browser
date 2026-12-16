@@ -14,15 +14,19 @@ import HubIcon from "@mui/icons-material/Hub";
 import MailIcon from "@mui/icons-material/Mail";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import GridViewIcon from "@mui/icons-material/GridView";
+import ViewColumnIcon from "@mui/icons-material/ViewColumn";
 import { useTranslation } from "react-i18next";
 import { Filter } from "./Filter";
 import { SchemaLanguages } from "./SchemaLanguages";
-import { DataGrid, GridToolbarColumnsButton } from "@mui/x-data-grid";
+import { ColumnsPanelTrigger, DataGrid, useGridApiContext } from "@mui/x-data-grid";
 
 function ColumnsToolbar() {
+  const apiRef = useGridApiContext();
   return (
     <Stack direction="row" spacing={2} sx={{ marginLeft: "5px" }}>
-      <GridToolbarColumnsButton />
+      <ColumnsPanelTrigger size="small" startIcon={<ViewColumnIcon />}>
+        {apiRef.current.getLocaleText("toolbarColumns")}
+      </ColumnsPanelTrigger>
     </Stack>
   );
 }
