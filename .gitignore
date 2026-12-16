@@ -398,11 +398,10 @@ FodyWeavers.xsd
 # JetBrains Rider
 *.sln.iml
 
-# Cypress test output
-src/ClientApp/cypress/screenshot
-src/ClientApp/cypress/downloads
-src/ClientApp/cypress/videos
-src/ClientApp/cypress/screenshots
+# Playwright test output
+src/ClientApp/test-results/
+src/ClientApp/playwright-report/
+src/ClientApp/blob-report/
 
 # Dependencies
 /src/ClientAppnode_modules

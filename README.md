@@ -85,9 +85,10 @@ Die CI baut mit `/warnaserror`: Warnungen der Code-Analyse (StyleCop, [.editorco
 Frontend, im Verzeichnis `src/ClientApp`:
 
 ```sh
-npm run lint   # ESLint und Prettier
-npm test       # Cypress-End-to-End-Tests, startet den Vite-Entwicklungsserver selbst
-npm run cy     # Cypress interaktiv, erwartet einen laufenden Entwicklungsserver
+npm run lint                     # ESLint und Prettier
+npx playwright install chromium  # einmalig: lädt den Browser für die End-to-End-Tests
+npm test                         # Playwright-End-to-End-Tests gegen eine simulierte API, startet den Vite-Entwicklungsserver selbst
+npm run test:ui                  # Playwright im UI-Modus
 ```
 
 ## Konfiguration

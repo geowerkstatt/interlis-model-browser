@@ -25,10 +25,4 @@ export default [
       "prettier/prettier": "error",
     },
   },
-  {
-    files: ["cypress/e2e/**/*.js"],
-    rules: {
-      "no-undef": "off",
-    },
-  },
 ];
