@@ -18,14 +18,14 @@ import ViewColumnIcon from "@mui/icons-material/ViewColumn";
 import { useTranslation } from "react-i18next";
 import { Filter } from "./Filter";
 import { SchemaLanguages } from "./SchemaLanguages";
-import { ColumnsPanelTrigger, DataGrid, useGridApiContext } from "@mui/x-data-grid";
+import { ColumnsPanelTrigger, DataGrid } from "@mui/x-data-grid";
 
 function ColumnsToolbar() {
-  const apiRef = useGridApiContext();
+  const { t } = useTranslation("common");
   return (
     <Stack direction="row" spacing={2} sx={{ marginLeft: "5px" }}>
       <ColumnsPanelTrigger size="small" startIcon={<ViewColumnIcon />}>
-        {apiRef.current.getLocaleText("toolbarColumns")}
+        {t("columns")}
       </ColumnsPanelTrigger>
     </Stack>
   );
