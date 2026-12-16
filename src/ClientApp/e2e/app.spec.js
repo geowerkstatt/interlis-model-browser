@@ -29,3 +29,38 @@ for (const { locale, text } of searchButtonTexts) {
     });
   });
 }
+
+test.describe('with the Swiss browser language "fr-CH"', () => {
+  test.use({ locale: "fr-CH" });
+
+  // src/index.jsx switches to German whenever i18next.language is not exactly "de", "fr" or "it".
+  test.fixme("shows the UI in French", async ({ page }) => {
+    await mockApi(page);
+
+    await page.goto("/");
+
+    await expect(page.getByRole("button", { name: "search" })).toHaveText("Recherche");
+  });
+});
+
+test("switches the UI language with the language menu", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/");
+
+  await page.getByRole("combobox").filter({ hasText: "DE" }).click();
+  await page.getByRole("option", { name: "FR" }).click();
+
+  await expect(page.getByRole("button", { name: "search" })).toHaveText("Recherche");
+});
+
+test("opens and closes the Impressum", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/");
+
+  await page.getByRole("button", { name: /Impressum/ }).click();
+  const impressum = page.getByRole("dialog", { name: /Impressum/ });
+  await expect(impressum).toBeVisible();
+  await impressum.getByRole("button", { name: "Schliessen" }).click();
+
+  await expect(impressum).toBeHidden();
+});
