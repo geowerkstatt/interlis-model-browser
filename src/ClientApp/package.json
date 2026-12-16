@@ -24,12 +24,9 @@
     "vite": "^6.4.5"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
-    "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
-    "eslint-plugin-prettier": "^5.5.7",
-    "globals": "^17.15.0"
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0"
   },
   "scripts": {
     "prestart": "node aspnetcore-https && node aspnetcore-react",
@@ -37,7 +34,8 @@
     "build": "vite build",
     "test": "playwright test",
     "test:ui": "playwright test --ui",
-    "lint": "eslint ./src/ ./e2e/"
+    "lint": "oxlint src e2e && oxfmt --check",
+    "format": "oxfmt"
   },
   "browserslist": {
     "production": [
