@@ -33,11 +33,21 @@ RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish "ModelRepoBro
   -o /app/publish \
   && test -f /app/publish/wwwroot/index.html
 
-# The extra variant adds ICU and tzdata to the chiseled image: the daily crawl runs at 01:00 Europe/Zurich time.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+ENV HOME=/app
 ENV TZ=Europe/Zurich
 ENV ASPNETCORE_ENVIRONMENT=Production
-WORKDIR /app
+WORKDIR ${HOME}
+
+# Install required packages.
+# curl runs the HEALTHCHECK below and the health check of the Docker Compose deployment of ilimodels.ch
+# (geowerkstatt/ilimodels), which calls curl inside the container.
+RUN \
+  DEBIAN_FRONTEND=noninteractive && \
+  mkdir -p /usr/share/man/man1 /usr/share/man/man2 && \
+  apt-get update && \
+  apt-get install -y curl && \
+  rm -rf /var/lib/apt/lists/*
 
 EXPOSE 8080
 
@@ -45,11 +55,10 @@ EXPOSE 8080
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
 
-COPY --from=build /app/publish .
+COPY --from=build /app/publish $HOME
 
 USER $APP_UID
 
-# There is no HEALTHCHECK: the chiseled image has no shell or curl to run one, so docker ps shows no health status.
-# Kubernetes ignores HEALTHCHECK and probes over HTTP instead (geowerkstatt/geow-ops):
-# startup and liveness on /version, readiness on /health, which stays unhealthy until the first crawl filled the database.
+HEALTHCHECK CMD curl --fail http://localhost:8080/ || exit 1
+
 ENTRYPOINT ["dotnet", "ModelRepoBrowser.dll"]
