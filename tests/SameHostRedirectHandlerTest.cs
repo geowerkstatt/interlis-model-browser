@@ -35,34 +35,43 @@ public class SameHostRedirectHandlerTest
     }
 
     [TestMethod]
-    public async Task FollowsRedirectFromHttpToHttpsOnSameHost()
+    [DataRow("http://models.redirect.testdata/Start.ili", TargetUrl, DisplayName = "http to https")]
+    [DataRow("http://models.redirect.testdata:80/Start.ili", "https://models.redirect.testdata:443/Target.ili", DisplayName = "http:80 to https:443")]
+    [DataRow(StartUrl, "/Target.ili", DisplayName = "relative location")]
+    [DataRow(StartUrl, "https://MODELS.Redirect.TestData/Target.ili", DisplayName = "host differing only in case")]
+    public async Task FollowsRedirectOnSameHostAndPort(string requestUrl, string location)
     {
-        mockHttp
-            .When("http://models.redirect.testdata/Target.ili")
-            .Respond(_ => Redirect(HttpStatusCode.MovedPermanently, TargetUrl));
+        mockHttp.When(new Uri(requestUrl).AbsoluteUri).Respond(_ => Redirect(HttpStatusCode.MovedPermanently, location));
         var target = mockHttp.When(TargetUrl).Respond("text/plain", "target");
 
-        using var response = await httpClient.GetAsync(new Uri("http://models.redirect.testdata/Target.ili"));
+        using var response = await httpClient.GetAsync(new Uri(requestUrl));
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual(1, mockHttp.GetMatchCount(target));
     }
 
     [TestMethod]
-    public async Task FollowsRelativeRedirectOnSameHost()
+    public async Task ReturnsRedirectResponseIfLocationCannotBeResolved()
     {
-        mockHttp.When(StartUrl).Respond(_ => Redirect(HttpStatusCode.TemporaryRedirect, "/Target.ili"));
-        var target = mockHttp.When(TargetUrl).Respond("text/plain", "target");
+        // A network-path reference is valid on its own, but its port is out of range once resolved against the request URI.
+        var location = new Uri("//models.redirect.testdata:99999/Target.ili", UriKind.Relative);
+        mockHttp.When(StartUrl).Respond(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.Found);
+            response.Headers.Location = location;
+            return response;
+        });
 
         using var response = await httpClient.GetAsync(new Uri(StartUrl));
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        Assert.AreEqual(1, mockHttp.GetMatchCount(target));
+        Assert.AreEqual(HttpStatusCode.Found, response.StatusCode);
+        AssertSingleWarning("not followed: the Location header is not a valid URI.");
     }
 
     [TestMethod]
     [DataRow("https://internal.testdata/Secret.ili", "the target is on another host")]
     [DataRow("https://models.redirect.testdata.internal.testdata/Secret.ili", "the target is on another host")]
+    [DataRow("https://models.redirect.testdata:8443/Target.ili", "the target is on another port")]
     [DataRow("http://models.redirect.testdata/Target.ili", "https is not downgraded to http")]
     [DataRow("file:///etc/passwd", "only http and https are allowed")]
     public async Task ReturnsRedirectResponseIfRedirectIsNotAllowed(string location, string reason)

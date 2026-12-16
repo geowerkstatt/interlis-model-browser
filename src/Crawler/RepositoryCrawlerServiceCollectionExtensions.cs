@@ -6,7 +6,9 @@
 /// <remarks>
 /// The crawler fetches files from every repository in the public INTERLIS repository tree, and any of them may be
 /// compromised. Its client therefore limits how long a request may take and how large a response may be, and it
-/// follows redirects only within the requested host, so a repository cannot point a download at an internal address.
+/// follows redirects only within the requested host and port, so a repository cannot redirect a download to another
+/// address. This is a second layer: the production network policy is what keeps the crawler away from internal
+/// addresses, since a repository can also list one directly as a subsidiary site.
 /// </remarks>
 public static class RepositoryCrawlerServiceCollectionExtensions
 {

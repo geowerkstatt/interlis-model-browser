@@ -4,13 +4,15 @@ using System.Net;
 namespace ModelRepoBrowser.Crawler;
 
 /// <summary>
-/// Follows redirects of GET and HEAD requests while they stay on the host of the request.
+/// Follows redirects of GET and HEAD requests while they stay on the host and port of the request.
 /// </summary>
 /// <remarks>
 /// It takes the place of the primary handler's own redirect handling, which follows redirects to any host: a compromised
-/// repository could otherwise redirect a download to an internal address. A redirect from http to https on the same host
-/// is followed; one to another host, to a scheme other than http or https, or from https to http is not. A redirect that
-/// is not followed reaches the caller as it is, so the caller sees a status code that does not indicate success.
+/// repository could otherwise redirect a download to an internal address or service. A redirect is followed only to the
+/// same host and port, with one exception: http on its default port 80 may be upgraded to https on its default port 443.
+/// A redirect to another host or port, to a scheme other than http or https, from https to http, or with an invalid
+/// Location header is not followed. It reaches the caller as it is, so the caller sees a status code that does not
+/// indicate success.
 /// </remarks>
 internal sealed class SameHostRedirectHandler : DelegatingHandler
 {
@@ -30,12 +32,11 @@ internal sealed class SameHostRedirectHandler : DelegatingHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        for (var redirectCount = 0; TryGetRedirect(request, response, out var requestUri, out var target); redirectCount++)
+        for (var redirectCount = 0; TryGetRedirectLocation(request, response, out var requestUri, out var location); redirectCount++)
         {
-            var rejectionReason = GetRejectionReason(request.Method, requestUri, target, redirectCount);
-            if (rejectionReason is not null)
+            if (!TryAcceptRedirect(request.Method, requestUri, location, redirectCount, out var target, out var rejectionReason))
             {
-                logger.LogWarning("Redirect from <{RequestUri}> to <{RedirectUri}> not followed: {Reason}.", requestUri, target, rejectionReason);
+                logger.LogWarning("Redirect from <{RequestUri}> to <{RedirectUri}> not followed: {Reason}.", requestUri, target ?? location, rejectionReason);
                 return response;
             }
 
@@ -47,21 +48,37 @@ internal sealed class SameHostRedirectHandler : DelegatingHandler
         return response;
     }
 
-    private static bool TryGetRedirect(
+    private static bool TryGetRedirectLocation(
         HttpRequestMessage request,
         HttpResponseMessage response,
         [NotNullWhen(true)] out Uri? requestUri,
-        [NotNullWhen(true)] out Uri? target)
+        [NotNullWhen(true)] out Uri? location)
     {
         requestUri = request.RequestUri;
-        target = null;
-        if (requestUri is null || !IsRedirect(response.StatusCode) || response.Headers.Location is not { } location)
+        location = response.Headers.Location;
+        return requestUri is not null && location is not null && IsRedirect(response.StatusCode);
+    }
+
+    /// <summary>
+    /// Resolves <paramref name="location"/> against <paramref name="requestUri"/> and decides whether to follow it. An
+    /// invalid location is refused like any other redirect, so a bad header fails one request rather than the crawl.
+    /// </summary>
+    private static bool TryAcceptRedirect(
+        HttpMethod method,
+        Uri requestUri,
+        Uri location,
+        int redirectCount,
+        [NotNullWhen(true)] out Uri? target,
+        [NotNullWhen(false)] out string? rejectionReason)
+    {
+        if (!Uri.TryCreate(requestUri, location, out target))
         {
+            rejectionReason = "the Location header is not a valid URI";
             return false;
         }
 
-        target = location.IsAbsoluteUri ? location : new Uri(requestUri, location);
-        return true;
+        rejectionReason = GetRejectionReason(method, requestUri, target, redirectCount);
+        return rejectionReason is null;
     }
 
     private static bool IsRedirect(HttpStatusCode statusCode)
@@ -88,6 +105,16 @@ internal sealed class SameHostRedirectHandler : DelegatingHandler
         if (requestUri.Scheme == Uri.UriSchemeHttps && target.Scheme == Uri.UriSchemeHttp)
             return "https is not downgraded to http";
 
+        if (requestUri.Port != target.Port && !IsUpgradeBetweenDefaultPorts(requestUri, target))
+            return "the target is on another port";
+
         return null;
     }
+
+    /// <summary>
+    /// Whether the redirect upgrades http on its default port 80 to https on its default port 443.
+    /// </summary>
+    private static bool IsUpgradeBetweenDefaultPorts(Uri requestUri, Uri target)
+        => requestUri.Scheme == Uri.UriSchemeHttp && requestUri.IsDefaultPort
+            && target.Scheme == Uri.UriSchemeHttps && target.IsDefaultPort;
 }
