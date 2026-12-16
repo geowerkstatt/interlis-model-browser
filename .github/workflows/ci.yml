@@ -12,9 +12,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Start db
-        run: docker compose up -d db
-
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -33,6 +30,8 @@ jobs:
         run: npm ci
 
       - run: dotnet build ModelRepoBrowser.sln /warnaserror
+      - name: Check formatting
+        run: dotnet format ModelRepoBrowser.sln --verify-no-changes --no-restore
       - run: dotnet test ModelRepoBrowser.sln --no-build --verbosity normal
       - working-directory: ./src/ClientApp
         run: npm run build --if-present

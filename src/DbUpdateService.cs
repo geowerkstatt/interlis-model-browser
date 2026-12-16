@@ -2,7 +2,7 @@
 using ModelRepoBrowser.Crawler;
 using System.Runtime.CompilerServices;
 
-[assembly:InternalsVisibleTo("ModelRepoBrowser.Test")]
+[assembly: InternalsVisibleTo("ModelRepoBrowser.Test")]
 namespace ModelRepoBrowser;
 
 /// <summary>

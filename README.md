@@ -71,17 +71,19 @@ Die Applikation ist danach unter http://localhost:8080 erreichbar.
 
 ## Tests und Linting
 
-Die [CI](./.github/workflows/ci.yml) führt bei jedem Push die folgenden Schritte aus. Für die Backend-Tests muss die Datenbank laufen (`docker compose up -d db`).
+Die [CI](./.github/workflows/ci.yml) führt bei jedem Push die folgenden Schritte aus.
 
 ```sh
 dotnet build ModelRepoBrowser.sln /warnaserror
+dotnet format ModelRepoBrowser.sln --verify-no-changes
 dotnet test ModelRepoBrowser.sln
 ```
 
-> [!WARNING]
-> Die Backend-Tests löschen die Datenbank `repobrowser` und befüllen sie neu mit Testdaten. Es ist dieselbe Datenbank, die die Applikation in der Entwicklung verwendet.
+Für die Backend-Tests muss Docker laufen. Die Tests starten mit [Testcontainers](https://dotnet.testcontainers.org/) für jeden Testlauf einen eigenen PostgreSQL-Container mit dem Image des Dienstes `db` aus `docker-compose.yml`, befüllen ihn mit Testdaten und entfernen ihn danach wieder. Die Datenbank aus `docker-compose.yml` wird dafür nicht benötigt, und die Entwicklungsdatenbank `repobrowser` bleibt unverändert.
 
-Die CI baut mit `/warnaserror`: Warnungen der Code-Analyse (StyleCop, [.editorconfig](./.editorconfig)) lassen den Build fehlschlagen, auch wenn er lokal ohne diesen Schalter durchläuft.
+Warnungen des Compilers und der Code-Analyse (StyleCop, [.editorconfig](./.editorconfig)) gelten auch lokal als Fehler (`TreatWarningsAsErrors` in [Directory.Build.props](./Directory.Build.props)). Die CI baut zusätzlich mit `/warnaserror`, damit auch Warnungen von MSBuild selbst den Build fehlschlagen lassen.
+
+`dotnet format ... --verify-no-changes` meldet Abweichungen von der Formatierung nur. Ohne diesen Schalter behebt `dotnet format ModelRepoBrowser.sln` sie direkt.
 
 Frontend, im Verzeichnis `src/ClientApp`:
 
@@ -105,4 +107,4 @@ Alle Einstellungen lassen sich auch als Umgebungsvariablen setzen, dabei wird `:
 
 ## Neue Version erstellen
 
-Ein neuer GitHub _Pre-release_ wird bei jeder Änderung auf [main](https://github.com/GeoWerkstatt/interlis-model-browser) [automatisch](./.github/workflows/pre-release.yml) erstellt. In diesem Kontext wird auch ein neues Docker Image mit dem Tag _:edge_ erstellt und in die [GitHub Container Registry (ghcr.io)](https://github.com/geowerkstatt/interlis-model-browser/pkgs/container/interlis-model-browser) gepusht. Der definitive Release erfolgt, indem die Checkbox _This is a pre-release_ eines beliebigen Pre-releases entfernt wird. In der Folge wird das entsprechende Docker Image in der ghcr.io Registry mit den Tags (bspw.: _:v1.2.3_ und _:latest_) [ergänzt](./.github/workflows/release.yml).
+Ein neuer GitHub _Pre-release_ wird bei jeder Änderung auf [main](https://github.com/GeoWerkstatt/interlis-model-browser) [automatisch](./.github/workflows/pre-release.yml) erstellt. In diesem Kontext wird auch ein neues Docker Image mit dem Tag _:edge_ und der Version des Pre-releases (bspw.: _:v1.2.3_) erstellt und in die [GitHub Container Registry (ghcr.io)](https://github.com/geowerkstatt/interlis-model-browser/pkgs/container/interlis-model-browser) gepusht. Das Image enthält eine SBOM und eine Provenance-Attestation. Der definitive Release erfolgt, indem die Checkbox _This is a pre-release_ eines beliebigen Pre-releases entfernt wird. In der Folge wird genau dieses Docker Image, ohne neu gebaut zu werden, in der ghcr.io Registry mit dem Tag _:latest_ [ergänzt](./.github/workflows/release.yml).

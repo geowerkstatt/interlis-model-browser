@@ -1,5 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ModelRepoBrowser;
 
@@ -7,22 +6,18 @@ namespace ModelRepoBrowser;
 public sealed class Initialize
 {
     [AssemblyInitialize]
-    public static void AssemplyInitialize(TestContext testContext)
+    public static async Task AssemblyInitialize(TestContext testContext)
     {
-        AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+        await ContextFactory.StartDatabaseAsync(testContext.CancellationToken);
 
-        using var context = ContextFactory.CreateContext();
-        context.Database.EnsureDeleted();
-        context.Database.EnsureCreated();
-
-        // Clear database and fill it with test data
-        context.SearchQueries.ExecuteDelete();
-        context.Catalogs.ExecuteDelete();
-        context.Models.ExecuteDelete();
-        context.Repositories.ExecuteDelete();
-        context.InterlisFiles.ExecuteDelete();
-        context.SaveChanges();
-
+        await using var context = ContextFactory.CreateContext();
+        await context.Database.EnsureCreatedAsync(testContext.CancellationToken);
         context.SeedData();
+    }
+
+    [AssemblyCleanup]
+    public static async Task AssemblyCleanup()
+    {
+        await ContextFactory.StopDatabaseAsync();
     }
 }

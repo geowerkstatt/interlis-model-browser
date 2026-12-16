@@ -6,6 +6,8 @@ on:
       - main
   workflow_dispatch:
 
+permissions: {}
+
 env:
   REGISTRY: ghcr.io
 
@@ -13,6 +15,9 @@ jobs:
   create-pre-release:
     runs-on: ubuntu-latest
     name: Build and push Docker image and create a new GitHub pre-release
+    permissions:
+      contents: write # create the pre-release and its tag
+      packages: write # push the image to ghcr.io
 
     steps:
       - name: Checkout repository
@@ -34,8 +39,11 @@ jobs:
             org.opencontainers.image.created=${{ env.COMMITED_AT }}
             org.opencontainers.image.version=v${{ env.VERSION }}
             org.opencontainers.image.maintainer=GeoWerkstatt GmbH <support@geowerkstatt.ch>
+          flavor: |
+            latest=false
           tags: |
             type=edge
+            type=raw,value=v${{ env.VERSION }}
 
       - name: Log in to the GitHub container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -49,6 +57,9 @@ jobs:
         with:
           context: .
           push: true
+          provenance: mode=max
+          # Lists every package in the image, so scanners can check it for known vulnerabilities without pulling it
+          sbom: true
           build-args: |
             VERSION=${{ env.VERSION }}
             REVISION=${{ env.REVISION }}
@@ -58,9 +69,12 @@ jobs:
           cache-to: type=inline
 
       - name: Create GitHub pre-release
-        uses: marvinpinto/action-automatic-releases@919008cf3f741b179569b7a6fb4d8860689ab7f0 # v1.2.1
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          automatic_release_tag: v${{ env.VERSION }}
-          prerelease: true
-          title: ${{ env.VERSION }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
+            --notes "" \
+            --prerelease

@@ -12,6 +12,7 @@
     <RepositoryUrl>https://github.com/GeoWerkstatt/interlis-model-browser.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup Condition=" '$(MSBuildProjectExtension)' != '.dcproj' ">

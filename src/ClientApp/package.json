@@ -29,7 +29,6 @@
     "oxlint": "^1.98.0"
   },
   "scripts": {
-    "prestart": "node aspnetcore-https && node aspnetcore-react",
     "start": "vite",
     "build": "vite build",
     "test": "playwright test",
