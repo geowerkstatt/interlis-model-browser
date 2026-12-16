@@ -75,13 +75,16 @@ Die [CI](./.github/workflows/ci.yml) führt bei jedem Push die folgenden Schritt
 
 ```sh
 dotnet build ModelRepoBrowser.sln /warnaserror
+dotnet format ModelRepoBrowser.sln --verify-no-changes
 dotnet test ModelRepoBrowser.sln
 ```
 
 > [!WARNING]
 > Die Backend-Tests löschen die Datenbank `repobrowser` und befüllen sie neu mit Testdaten. Es ist dieselbe Datenbank, die die Applikation in der Entwicklung verwendet.
 
-Die CI baut mit `/warnaserror`: Warnungen der Code-Analyse (StyleCop, [.editorconfig](./.editorconfig)) lassen den Build fehlschlagen, auch wenn er lokal ohne diesen Schalter durchläuft.
+Warnungen des Compilers und der Code-Analyse (StyleCop, [.editorconfig](./.editorconfig)) gelten auch lokal als Fehler (`TreatWarningsAsErrors` in [Directory.Build.props](./Directory.Build.props)). Die CI baut zusätzlich mit `/warnaserror`, damit auch Warnungen von MSBuild selbst den Build fehlschlagen lassen.
+
+`dotnet format ... --verify-no-changes` meldet Abweichungen von der Formatierung nur. Ohne diesen Schalter behebt `dotnet format ModelRepoBrowser.sln` sie direkt.
 
 Frontend, im Verzeichnis `src/ClientApp`:
 
