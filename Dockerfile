@@ -17,12 +17,14 @@ WORKDIR /src
 COPY src/ModelRepoBrowser.csproj .
 RUN --mount=type=cache,target=/root/.nuget/packages dotnet restore "ModelRepoBrowser.csproj"
 
-# Create optimized production build with the frontend from the frontend stage.
-# The test fails the build if the frontend did not reach wwwroot.
+# Create optimized production build with the frontend from the frontend stage
 COPY src/ .
 COPY --from=frontend /src/ClientApp/dist ClientApp/dist
 ARG VERSION
 ARG REVISION
+# SkipClientAppBuild=true makes the csproj publish ClientApp/dist without running npm.
+# If that folder is missing or empty, publish still succeeds and the image serves no UI,
+# so test -f fails the build when index.html did not reach wwwroot.
 RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish "ModelRepoBrowser.csproj" \
   -c Release \
   -p:VersionPrefix=${VERSION} \
@@ -32,7 +34,6 @@ RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish "ModelRepoBro
   && test -f /app/publish/wwwroot/index.html
 
 # The extra variant adds ICU and tzdata to the chiseled image: the daily crawl runs at 01:00 Europe/Zurich time.
-# The image has no shell and no curl, so health checks are HTTP probes of the orchestrator (/version, /health).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS final
 ENV TZ=Europe/Zurich
 ENV ASPNETCORE_ENVIRONMENT=Production
@@ -48,4 +49,7 @@ COPY --from=build /app/publish .
 
 USER $APP_UID
 
+# There is no HEALTHCHECK: the chiseled image has no shell or curl to run one, so docker ps shows no health status.
+# Kubernetes ignores HEALTHCHECK and probes over HTTP instead (geowerkstatt/geow-ops):
+# startup and liveness on /version, readiness on /health, which stays unhealthy until the first crawl filled the database.
 ENTRYPOINT ["dotnet", "ModelRepoBrowser.dll"]
