@@ -39,8 +39,11 @@ jobs:
             org.opencontainers.image.created=${{ env.COMMITED_AT }}
             org.opencontainers.image.version=v${{ env.VERSION }}
             org.opencontainers.image.maintainer=GeoWerkstatt GmbH <support@geowerkstatt.ch>
+          flavor: |
+            latest=false
           tags: |
             type=edge
+            type=raw,value=v${{ env.VERSION }}
 
       - name: Log in to the GitHub container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -54,6 +57,9 @@ jobs:
         with:
           context: .
           push: true
+          provenance: mode=max
+          # Lists every package in the image, so scanners can check it for known vulnerabilities without pulling it
+          sbom: true
           build-args: |
             VERSION=${{ env.VERSION }}
             REVISION=${{ env.REVISION }}
