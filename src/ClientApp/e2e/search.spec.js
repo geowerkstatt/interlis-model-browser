@@ -94,13 +94,37 @@ test("shows zero models when nothing matches", async ({ page }) => {
   await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
 });
 
-test("shows zero models when the search fails", async ({ page }) => {
-  await mockApi(page, { search: () => ({ status: 500 }) });
+test("shows zero models when the search fails on the server twice", async ({ page }) => {
+  const requests = await mockApi(page, { search: () => ({ status: 500 }) });
   await page.goto("/");
 
   await searchFor(page, "Wasser");
 
   await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
+  expect(requests.search).toHaveLength(2);
+});
+
+test("tries a search that failed on the server once more and shows its results", async ({ page }) => {
+  let searches = 0;
+  const requests = await mockApi(page, {
+    search: () => (++searches === 1 ? { status: 503 } : { json: searchResult }),
+  });
+  await page.goto("/");
+
+  await searchFor(page, "Wasser");
+
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+  expect(requests.search).toHaveLength(2);
+});
+
+test("does not try a search again that the server rejected as a bad request", async ({ page }) => {
+  const requests = await mockApi(page, { search: () => ({ status: 400 }) });
+  await page.goto("/");
+
+  await searchFor(page, "Wasser");
+
+  await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
+  expect(requests.search).toHaveLength(1);
 });
 
 test("clears the query, the results and the URL with the reset button", async ({ page }) => {
@@ -116,6 +140,30 @@ test("clears the query, the results and the URL with the reset button", async ({
   await expect(page).not.toHaveURL(/query=/);
 });
 
+test("shows none of the reset results while the next search loads", async ({ page }) => {
+  let releaseResponse;
+  const responseHeld = new Promise((resolve) => (releaseResponse = resolve));
+  await mockApi(page, {
+    search: async (params) => {
+      if (params.get("query") === "Boden") {
+        await responseHeld;
+      }
+      return { json: searchResult };
+    },
+  });
+  await page.goto("/");
+  await searchFor(page, "Wasser");
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+  await page.getByRole("button", { name: "Suche zurücksetzen" }).click();
+
+  await searchFor(page, "Boden");
+
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(resultCount(page)).toHaveCount(0);
+  releaseResponse();
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+});
+
 test("suggests model names from three characters on and searches for the chosen one", async ({ page }) => {
   const requests = await mockApi(page, { suggest: () => ({ json: ["Wasser", "Wasserbau_V2"] }) });
   await page.goto("/");
@@ -127,7 +175,17 @@ test("suggests model names from three characters on and searches for the chosen 
   await expect.poll(() => requests.search.at(-1)?.get("query")).toBe("Wasserbau_V2");
 });
 
-test.fixme("keeps the results of the latest search when an earlier response arrives late (#303)", async ({ page }) => {
+test("asks for suggestions once the typing pauses, only for the term typed last", async ({ page }) => {
+  const requests = await mockApi(page, { suggest: () => ({ json: ["Wasser", "Wasserbau_V2"] }) });
+  await page.goto("/");
+
+  await searchInput(page).pressSequentially("Wasser");
+
+  await expect(page.getByRole("option", { name: "Wasserbau_V2" })).toBeVisible();
+  expect(requests.suggest.map((params) => params.get("query"))).toEqual(["Wasser"]);
+});
+
+test("keeps the results of the latest search when an earlier response arrives late (#303)", async ({ page }) => {
   let releaseEarlierResponse;
   const earlierResponseHeld = new Promise((resolve) => (releaseEarlierResponse = resolve));
   await mockApi(page, {

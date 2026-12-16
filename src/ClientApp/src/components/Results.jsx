@@ -32,7 +32,8 @@ function ColumnsToolbar() {
 }
 
 export function Results({ models, repositoryTree, searchUrl, filterDefaultValues, setFilterDefaultValues }) {
-  const hideFilter = searchUrl.searchParams.get("hideFilter") === "true";
+  // The filter offers the repositories of the tree, which a search without matches does not have.
+  const hideFilter = searchUrl.searchParams.get("hideFilter") === "true" || !repositoryTree;
   const { t } = useTranslation("common");
   const [page, setPage] = useState(1);
   const [filterPanelExpanded, setFilterPanelExpanded] = useState(false);

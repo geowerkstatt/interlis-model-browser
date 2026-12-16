@@ -1,6 +1,8 @@
 import { BrowserRouter } from "react-router";
 import { createRoot } from "react-dom/client";
+import { QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
+import { createQueryClient } from "./queries";
 import { I18nextProvider } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import i18next from "i18next";
@@ -39,11 +41,14 @@ if (!["de", "fr", "it"].includes(i18next.language)) {
 const baseUrl = document.getElementsByTagName("base")[0].getAttribute("href");
 const rootElement = document.getElementById("root");
 const root = createRoot(rootElement);
+const queryClient = createQueryClient();
 
 root.render(
   <BrowserRouter basename={baseUrl}>
-    <I18nextProvider i18n={i18next}>
-      <App />
-    </I18nextProvider>
+    <QueryClientProvider client={queryClient}>
+      <I18nextProvider i18n={i18next}>
+        <App />
+      </I18nextProvider>
+    </QueryClientProvider>
   </BrowserRouter>,
 );

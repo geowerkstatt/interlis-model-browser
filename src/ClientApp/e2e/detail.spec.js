@@ -55,6 +55,18 @@ test("goes back to the search with its query and results", async ({ page }) => {
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
 });
 
+test("goes back to the search without loading its results again", async ({ page }) => {
+  const requests = await mockApi(page);
+  await page.goto("/?query=Wasser");
+  await page.getByRole("link", { name: "Wasser", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Wasser", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Zurück zur Suche", exact: true }).click();
+
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+  expect(requests.search.map((params) => params.get("query"))).toEqual(["Wasser"]);
+});
+
 test("goes back to the search with the filters it had applied", async ({ page }) => {
   await mockApi(page);
   await page.goto("/?query=Wasser");

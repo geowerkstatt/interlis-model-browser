@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { useNavigate, useLocation, useParams } from "react-router";
 import { Box, Button, CircularProgress, Chip, Stack, TextField, Typography } from "@mui/material";
 import CloudQueueIcon from "@mui/icons-material/CloudQueue";
@@ -15,16 +14,16 @@ import AutoStoriesIcon from "@mui/icons-material/AutoStories";
 import TitleIcon from "@mui/icons-material/Title";
 import { SchemaLanguages } from "./SchemaLanguages";
 import { useTranslation } from "react-i18next";
-import { getAllModels } from "./Utils";
+import { useLoadSearchResults, useModel } from "../queries";
 
 export function Detail() {
-  const [model, setModel] = useState();
-  const [loading, setLoading] = useState();
   const { t } = useTranslation("common");
 
   const location = useLocation();
   const navigate = useNavigate();
   const { md5, name } = useParams();
+  const { data: model, isLoading } = useModel(md5, name);
+  const loadSearchResults = useLoadSearchResults();
 
   const toHome = () => navigate("/");
   const backToSearch = () => {
@@ -34,10 +33,10 @@ export function Detail() {
   const linkToModelOrSearch = async (modelname) => {
     var url = new URL(window.location);
     url.searchParams.set("query", modelname);
-    const response = await fetch("/search" + url.search);
-    if (response.ok && response.status !== 204 /* No Content */) {
-      const repositoryTree = await response.json();
-      const matchingModels = getAllModels(repositoryTree).filter((m) => m.name === modelname);
+    // Without a match, and when the search fails, the page stays as it is.
+    const results = await loadSearchResults(modelname).catch(() => null);
+    if (results?.repositoryTree) {
+      const matchingModels = results.models.filter((m) => m.name === modelname);
       // Link to model if only one matches the referenced model name.
       if (matchingModels.length === 1) {
         navigate("/detail/" + matchingModels[0].mD5 + "/" + matchingModels[0].name, { state: location.state });
@@ -46,24 +45,6 @@ export function Detail() {
       }
     }
   };
-
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- loading state of the model fetch, #303 replaces it
-    setLoading(true);
-
-    async function getModel(md5, name) {
-      const response = await fetch("/model/" + md5 + "/" + name);
-
-      if (response.ok && response.status !== 204 /* No Content */) {
-        const model = await response.json();
-        setModel(model);
-      } else {
-        setModel();
-      }
-      setLoading(false);
-    }
-    getModel(md5, name);
-  }, [md5, name, t]);
 
   return (
     <Box sx={{ mt: 10 }}>
@@ -76,12 +57,12 @@ export function Detail() {
           {t("to-search")}
         </Button>
       )}
-      {!model && loading && (
+      {isLoading && (
         <Box sx={{ mt: 10 }}>
           <CircularProgress />
         </Box>
       )}
-      {!model && !loading && (
+      {!model && !isLoading && (
         <Typography variant="h6" sx={{ mt: 5 }}>
           {t("invalid-model-url")}
         </Typography>
