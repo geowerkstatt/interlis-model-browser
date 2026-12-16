@@ -36,6 +36,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\docker-compose.yml" Link="docker-compose.yml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="Testdata\models.geo.admin.testdata\ilidata.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

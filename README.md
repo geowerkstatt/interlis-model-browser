@@ -78,7 +78,7 @@ dotnet build ModelRepoBrowser.sln /warnaserror
 dotnet test ModelRepoBrowser.sln
 ```
 
-Für die Backend-Tests muss Docker laufen. Die Tests starten mit [Testcontainers](https://dotnet.testcontainers.org/) für jeden Testlauf einen eigenen PostgreSQL-Container (`postgres:18`), befüllen ihn mit Testdaten und entfernen ihn danach wieder. Die Datenbank aus `docker-compose.yml` wird dafür nicht benötigt, und die Entwicklungsdatenbank `repobrowser` bleibt unverändert.
+Für die Backend-Tests muss Docker laufen. Die Tests starten mit [Testcontainers](https://dotnet.testcontainers.org/) für jeden Testlauf einen eigenen PostgreSQL-Container mit dem Image des Dienstes `db` aus `docker-compose.yml`, befüllen ihn mit Testdaten und entfernen ihn danach wieder. Die Datenbank aus `docker-compose.yml` wird dafür nicht benötigt, und die Entwicklungsdatenbank `repobrowser` bleibt unverändert.
 
 Die CI baut mit `/warnaserror`: Warnungen der Code-Analyse (StyleCop, [.editorconfig](./.editorconfig)) lassen den Build fehlschlagen, auch wenn er lokal ohne diesen Schalter durchläuft.
 

@@ -9,14 +9,12 @@ namespace ModelRepoBrowser;
 /// </summary>
 internal static class ContextFactory
 {
-    // Same major version as production.
-    private const string PostgresImage = "postgres:18";
-
     private static PostgreSqlContainer? databaseContainer;
 
     public static async Task StartDatabaseAsync(CancellationToken cancellationToken)
     {
-        databaseContainer = new PostgreSqlBuilder(PostgresImage).Build();
+        var postgresImage = await ReadPostgresImageFromComposeAsync(cancellationToken);
+        databaseContainer = new PostgreSqlBuilder(postgresImage).Build();
         await databaseContainer.StartAsync(cancellationToken);
     }
 
@@ -35,5 +33,21 @@ internal static class ContextFactory
 
         return new RepoBrowserContext(
             new DbContextOptionsBuilder<RepoBrowserContext>().UseNpgsql(connectionString).Options);
+    }
+
+    // Dependabot keeps the image of the db service in docker-compose.yml up to date, so the tests
+    // follow it instead of pinning a Postgres version of their own.
+    private static async Task<string> ReadPostgresImageFromComposeAsync(CancellationToken cancellationToken)
+    {
+        var composeLines = await File.ReadAllLinesAsync(Path.Combine(AppContext.BaseDirectory, "docker-compose.yml"), cancellationToken);
+        var imageLine = composeLines
+            .SkipWhile(line => line != "  db:")
+            .Skip(1)
+            .TakeWhile(line => line.StartsWith("    ", StringComparison.Ordinal))
+            .Select(line => line.Trim())
+            .FirstOrDefault(line => line.StartsWith("image:", StringComparison.Ordinal))
+            ?? throw new InvalidOperationException("docker-compose.yml defines no image for the db service.");
+
+        return imageLine["image:".Length..].Trim().Trim('"', '\'');
     }
 }
