@@ -26,9 +26,23 @@ for (const { locale, text } of searchButtonTexts) {
 
       // The button's accessible name is its untranslated aria-label "search"; its visible text is translated.
       await expect(page.getByRole("button", { name: "search" })).toHaveText(text);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
     });
   });
 }
+
+test.describe('with the unsupported browser language "en"', () => {
+  test.use({ locale: "en" });
+
+  test("shows the UI in German", async ({ page }) => {
+    await mockApi(page);
+
+    await page.goto("/");
+
+    await expect(page.getByRole("button", { name: "search" })).toHaveText("Suchen");
+    await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  });
+});
 
 test.describe('with the Swiss browser language "fr-CH"', () => {
   test.use({ locale: "fr-CH" });
@@ -51,6 +65,7 @@ test("switches the UI language with the language menu", async ({ page }) => {
   await page.getByRole("option", { name: "FR" }).click();
 
   await expect(page.getByRole("button", { name: "search" })).toHaveText("Recherche");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 });
 
 test("opens and closes the Impressum", async ({ page }) => {
