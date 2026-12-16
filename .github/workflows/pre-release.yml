@@ -53,6 +53,7 @@ jobs:
           context: .
           push: true
           provenance: mode=max
+          # Lists every package in the image, so scanners can check it for known vulnerabilities without pulling it
           sbom: true
           build-args: |
             VERSION=${{ env.VERSION }}
