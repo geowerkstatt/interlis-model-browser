@@ -403,13 +403,7 @@ src/ClientApp/test-results/
 src/ClientApp/playwright-report/
 src/ClientApp/blob-report/
 
-# Dependencies
-/src/ClientAppnode_modules
-
-# Testing
-src/ClientApp/coverage
-
-# Production
+# Vite build output
 src/ClientApp/dist
 
 # Misc

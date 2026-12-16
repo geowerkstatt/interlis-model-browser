@@ -40,7 +40,7 @@
     <Exec WorkingDirectory="$(SpaRoot)" Command="npm install" />
   </Target>
 
-  <Target Name="PublishRunWebpack" AfterTargets="ComputeFilesToPublish">
+  <Target Name="PublishClientApp" AfterTargets="ComputeFilesToPublish">
     <!-- As part of publishing, ensure the JS resources are freshly built in production mode.
          SkipClientAppBuild=true publishes an existing dist folder instead; the Docker build builds it in its own stage. -->
     <Exec WorkingDirectory="$(SpaRoot)" Command="npm install" Condition=" '$(SkipClientAppBuild)' != 'true' " />

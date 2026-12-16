@@ -1,9 +1,6 @@
 FROM node:24-slim AS frontend
 WORKDIR /src/ClientApp
 
-# Cypress only runs the e2e tests in CI, so the production build skips its binary download.
-ENV CYPRESS_INSTALL_BINARY=0
-
 COPY src/ClientApp/package.json src/ClientApp/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 
