@@ -7,6 +7,7 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     name: Build and run tests
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,6 +48,7 @@ jobs:
         with:
           name: playwright-report
           path: src/ClientApp/playwright-report/
+          if-no-files-found: ignore
           retention-days: 7
 
   smoke-test:
