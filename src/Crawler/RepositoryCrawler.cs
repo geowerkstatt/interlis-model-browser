@@ -276,10 +276,10 @@ public class RepositoryCrawler : IRepositoryCrawler
 
         try
         {
-            var stream = await GetStreamFromUrl(fileUri, cancellationToken).ConfigureAwait(false);
+            using var stream = await GetStreamFromUrl(fileUri, cancellationToken).ConfigureAwait(false);
             var md5 = await GetMD5FromStream(stream, cancellationToken).ConfigureAwait(false);
             stream.Seek(0, SeekOrigin.Begin);
-            using var reader = new StreamReader(stream);
+            using var reader = new StreamReader(stream, leaveOpen: true);
             var content = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
             return new InterlisFile
             {
@@ -294,13 +294,13 @@ public class RepositoryCrawler : IRepositoryCrawler
         }
     }
 
-    private async Task<Stream> GetStreamFromUrl(Uri url, CancellationToken cancellationToken)
+    private async Task<MemoryStream> GetStreamFromUrl(Uri url, CancellationToken cancellationToken)
     {
         // Reading the whole response before returning makes HttpClient.MaxResponseContentBufferSize limit its size.
-        var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
+        using var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        var content = response.Content;
-        return await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var body = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        return new MemoryStream(body, writable: false);
     }
 
     internal async Task<string> GetMD5FromStream(Stream stream, CancellationToken cancellationToken)
