@@ -22,13 +22,10 @@
     "react-router": "^8.5.3"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
-    "eslint-plugin-prettier": "^5.5.7",
-    "globals": "^17.15.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "vite": "^8.4.2"
   },
   "scripts": {
@@ -36,6 +33,7 @@
     "build": "vite build",
     "test": "playwright test",
     "test:ui": "playwright test --ui",
-    "lint": "eslint ./src/ ./e2e/"
+    "lint": "oxlint src e2e && oxfmt --check",
+    "format": "oxfmt"
   }
 }

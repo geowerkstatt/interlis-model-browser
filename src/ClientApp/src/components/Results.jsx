@@ -39,12 +39,14 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
   };
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- copies props into state, #304 computes it instead
     setFilteredModels(models);
     setFilterPanelExpanded(false);
   }, [models]);
 
   useEffect(() => {
     if (filterDefaultValues) {
+      // oxlint-disable-next-line react/set-state-in-effect -- follows filter props, #304 reads filters from the URL
       setFilterPanelExpanded(true);
     }
   }, [filterDefaultValues]);
@@ -154,6 +156,7 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
           ),
       },
     ],
+    // oxlint-disable-next-line react/exhaustive-deps -- link state from props, #304 moves it to the URL
     [t],
   );
 

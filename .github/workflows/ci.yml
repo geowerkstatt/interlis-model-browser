@@ -3,11 +3,20 @@ name: CI
 on:
   push:
 
+permissions: {}
+
+# A new push cancels the previous run on the same branch. On main every commit keeps its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     runs-on: ubuntu-latest
     name: Build and run tests
     timeout-minutes: 30
+    permissions:
+      contents: read # check out the code
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +63,8 @@ jobs:
     runs-on: ubuntu-latest
     name: Start Docker image and check endpoints
     timeout-minutes: 20
+    permissions:
+      contents: read # check out the code
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

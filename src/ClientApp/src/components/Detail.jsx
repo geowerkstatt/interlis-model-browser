@@ -48,6 +48,7 @@ export function Detail() {
   };
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- loading state of the model fetch, #303 replaces it
     setLoading(true);
 
     async function getModel(md5, name) {

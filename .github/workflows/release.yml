@@ -11,6 +11,11 @@ on:
 
 permissions: {}
 
+# Runs one at a time in release order, so :latest always ends up on the last released image.
+concurrency:
+  group: ${{ github.workflow }}
+  queue: max
+
 env:
   REGISTRY: ghcr.io
   TAG_NAME: ${{ github.event.inputs.TAG_NAME || github.event.release.tag_name }}
@@ -19,6 +24,7 @@ jobs:
   retag-docker-image:
     runs-on: ubuntu-latest
     name: Tag the pre-release Docker image as latest
+    timeout-minutes: 10
     permissions:
       packages: write # add the latest tag on ghcr.io
 
@@ -37,3 +43,38 @@ jobs:
         run: |
           image="$REGISTRY/${GITHUB_REPOSITORY,,}"
           docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image:$TAG_NAME"
+
+  patch-changelog:
+    runs-on: ubuntu-latest
+    name: Patch CHANGELOG.md and update the GitHub release notes
+    timeout-minutes: 10
+    permissions:
+      contents: write # update the release notes; GEOW_BOT_TOKEN pushes the branch and opens the pull request
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Update the release notes with the unreleased entries of CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk '/^## / { unreleased = ($0 == "## [Unreleased]"); next } unreleased' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          gh release edit "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      - name: Open a pull request that marks the version as released
+        env:
+          # A push with GITHUB_TOKEN would not start the CI workflow on the branch.
+          GH_TOKEN: ${{ secrets.GEOW_BOT_TOKEN }}
+        run: |
+          branch="mark-version-${TAG_NAME#v}-as-released"
+          message="Mark version ${TAG_NAME#v} as released"
+          git switch --create "$branch"
+          sed -i "/^## \[Unreleased\]$/a \\\n## $TAG_NAME - $(TZ=Europe/Zurich date +%F)" CHANGELOG.md
+          git -c user.name="GeoWerkstatt-Build" -c user.email="office@geowerkstatt.ch" commit --all --message "$message"
+          gh auth setup-git
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "$message" --body ""

@@ -102,6 +102,7 @@ export function Filter(props) {
       handleSubmit(onSubmit)();
       setFilterApplied(true);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- mount-only sync of filter props, #304 replaces it
   }, []);
 
   const updateIfAllChecked = (fieldName, optionsArray, setter) => {
