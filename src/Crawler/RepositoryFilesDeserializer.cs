@@ -6,6 +6,8 @@ namespace ModelRepoBrowser.Crawler;
 
 public static class RepositoryFilesDeserializer
 {
+    private const string Interlis23Namespace = "http://www.interlis.ch/INTERLIS2.3";
+
     private static T? DeserializeDatasection<T>(Stream stream)
     {
         if (stream is null) return default(T);
@@ -15,16 +17,27 @@ public static class RepositoryFilesDeserializer
             using var xmlReader = XmlReader.Create(stream, CreateReaderSettings());
             xmlReader.ReadToDescendant("DATASECTION");
 
-            // Repository files are INTERLIS 2.3 transfers, with or without the INTERLIS namespace as default namespace.
-            // The XML models declare no namespace, so the namespace of DATASECTION is applied to all their elements.
-            var serializer = new XmlSerializer(typeof(T), xmlReader.NamespaceURI);
-            return (T?)serializer.Deserialize(xmlReader.ReadSubtree());
+            return (T?)GetSerializer<T>(xmlReader.NamespaceURI).Deserialize(xmlReader.ReadSubtree());
         }
         catch (Exception ex) when (ex is XmlException || ex is InvalidOperationException)
         {
             return default(T);
         }
     }
+
+    /// <summary>
+    /// Repository files are INTERLIS 2.3 transfers, with or without the INTERLIS namespace as default namespace. The XML
+    /// models declare no namespace, so the namespace of DATASECTION is applied to all their elements.
+    /// </summary>
+    /// <remarks>
+    /// .NET keeps the code it generates for a serializer with a default namespace for the life of the process. Only the
+    /// known namespaces get a serializer of their own, so a repository cannot grow memory by inventing new namespaces.
+    /// A file in any other namespace is read without one and fails to deserialize.
+    /// </remarks>
+    private static XmlSerializer GetSerializer<T>(string namespaceUri)
+        => string.Equals(namespaceUri, Interlis23Namespace, StringComparison.Ordinal)
+            ? Serializers<T>.Interlis23
+            : Serializers<T>.WithoutNamespace;
 
     /// <summary>
     /// Repository files come from any repository in the tree. A file with a DTD is rejected, so it can neither expand
@@ -35,6 +48,16 @@ public static class RepositoryFilesDeserializer
         DtdProcessing = DtdProcessing.Prohibit,
         XmlResolver = null,
     };
+
+    /// <summary>
+    /// The serializers for <typeparamref name="T"/>, created once. <see cref="XmlSerializer"/> is thread safe.
+    /// </summary>
+    private static class Serializers<T>
+    {
+        public static readonly XmlSerializer WithoutNamespace = new(typeof(T));
+
+        public static readonly XmlSerializer Interlis23 = new(typeof(T), Interlis23Namespace);
+    }
 
     /// <summary>
     /// Parse an ilisite.xml from an <paramref name="xmlStream"/>.
