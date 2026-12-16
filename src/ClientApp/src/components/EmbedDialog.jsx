@@ -90,6 +90,7 @@ export function EmbedDialog(props) {
     });
   };
 
+  // oxlint-disable-next-line react/set-state-in-effect -- one-time init of the embed URL, #304 builds it from the filter state
   useEffect(() => setUrl(new URL(window.location.origin)), []);
 
   return (
