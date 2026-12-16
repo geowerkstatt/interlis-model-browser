@@ -30,6 +30,8 @@ jobs:
         run: npm ci
 
       - run: dotnet build ModelRepoBrowser.sln /warnaserror
+      - name: Check formatting
+        run: dotnet format ModelRepoBrowser.sln --verify-no-changes --no-restore
       - run: dotnet test ModelRepoBrowser.sln --no-build --verbosity normal
       - working-directory: ./src/ClientApp
         run: npm run build --if-present

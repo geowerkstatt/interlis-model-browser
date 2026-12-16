@@ -75,12 +75,15 @@ Die [CI](./.github/workflows/ci.yml) führt bei jedem Push die folgenden Schritt
 
 ```sh
 dotnet build ModelRepoBrowser.sln /warnaserror
+dotnet format ModelRepoBrowser.sln --verify-no-changes
 dotnet test ModelRepoBrowser.sln
 ```
 
 Für die Backend-Tests muss Docker laufen. Die Tests starten mit [Testcontainers](https://dotnet.testcontainers.org/) für jeden Testlauf einen eigenen PostgreSQL-Container mit dem Image des Dienstes `db` aus `docker-compose.yml`, befüllen ihn mit Testdaten und entfernen ihn danach wieder. Die Datenbank aus `docker-compose.yml` wird dafür nicht benötigt, und die Entwicklungsdatenbank `repobrowser` bleibt unverändert.
 
-Die CI baut mit `/warnaserror`: Warnungen der Code-Analyse (StyleCop, [.editorconfig](./.editorconfig)) lassen den Build fehlschlagen, auch wenn er lokal ohne diesen Schalter durchläuft.
+Warnungen des Compilers und der Code-Analyse (StyleCop, [.editorconfig](./.editorconfig)) gelten auch lokal als Fehler (`TreatWarningsAsErrors` in [Directory.Build.props](./Directory.Build.props)). Die CI baut zusätzlich mit `/warnaserror`, damit auch Warnungen von MSBuild selbst den Build fehlschlagen lassen.
+
+`dotnet format ... --verify-no-changes` meldet Abweichungen von der Formatierung nur. Ohne diesen Schalter behebt `dotnet format ModelRepoBrowser.sln` sie direkt.
 
 Frontend, im Verzeichnis `src/ClientApp`:
 
