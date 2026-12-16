@@ -8,14 +8,21 @@ on:
   schedule:
     - cron: '35 4 * * 5'
 
+permissions: {}
+
+# A new push cancels the previous run on the same pull request. On main every commit keeps its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     name: Analyze
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
-      actions: read
-      contents: read
-      security-events: write
+      contents: read # check out the code
+      security-events: write # upload the analysis to code scanning
 
     strategy:
       fail-fast: false
