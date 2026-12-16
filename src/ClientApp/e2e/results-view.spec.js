@@ -20,3 +20,19 @@ test("shows the same models in the table view and opens a model from it", async 
   await table.getByRole("link", { name: "Wasser", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/detail/${md5Of(1)}/Wasser$`));
 });
+
+test("shows and hides columns of the table view with the column chooser", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/?query=Wasser");
+  await page.getByRole("button", { name: "Tabelle" }).click();
+  const table = page.getByRole("grid");
+  await expect(table.getByRole("columnheader", { name: "Herausgeber" })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Titel" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Zeige Spaltenauswahl" }).click();
+  await page.getByRole("checkbox", { name: "Titel" }).check();
+  await page.getByRole("checkbox", { name: "Herausgeber" }).uncheck();
+
+  await expect(table.getByRole("columnheader", { name: "Titel" })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Herausgeber" })).toHaveCount(0);
+});

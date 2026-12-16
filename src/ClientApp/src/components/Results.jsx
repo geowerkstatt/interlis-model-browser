@@ -19,6 +19,14 @@ import { Filter } from "./Filter";
 import { SchemaLanguages } from "./SchemaLanguages";
 import { DataGrid, GridToolbarColumnsButton } from "@mui/x-data-grid";
 
+function ColumnsToolbar() {
+  return (
+    <Stack direction="row" spacing={2} sx={{ marginLeft: "5px" }}>
+      <GridToolbarColumnsButton />
+    </Stack>
+  );
+}
+
 export function Results({ models, repositoryTree, searchUrl, filterDefaultValues, setFilterDefaultValues }) {
   const hideFilter = searchUrl.searchParams.get("hideFilter") === "true";
   const { t } = useTranslation("common");
@@ -207,13 +215,8 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
                   ),
                 },
               }}
-              slots={{
-                toolbar: () => (
-                  <Stack direction="row" sx={{ marginLeft: "5px" }} spacing={2}>
-                    <GridToolbarColumnsButton />
-                  </Stack>
-                ),
-              }}
+              showToolbar
+              slots={{ toolbar: ColumnsToolbar }}
               sx={{
                 // disable cell selection style
                 ".MuiDataGrid-cell:focus": {
