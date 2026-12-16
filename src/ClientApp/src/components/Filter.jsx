@@ -189,7 +189,7 @@ export function Filter(props) {
   return (
     <Paper sx={{ padding: 3, marginTop: 2, bgcolor: "action.hover" }}>
       <form onSubmit={handleSubmit(onSubmit)} name="search-form">
-        <Stack mb={5} direction="row" alignItems="flex-start" justifyContent="flex-start">
+        <Stack direction="row" sx={{ mb: 5, alignItems: "flex-start", justifyContent: "flex-start" }}>
           <Button type="submit" onClick={() => setFilterApplied(true)} disabled={!isDirty} variant="outlined">
             {t("apply-filter")}
           </Button>
@@ -203,7 +203,7 @@ export function Filter(props) {
             <CloseIcon />
           </IconButton>
         </Stack>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
+        <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
           <Box>
             <Typography variant="h6"> {t("model-repositories")}</Typography>
             <SimpleTreeView sx={{ marginLeft: -2 }} expandedItems={getAllRepoNames(repositoryTree)}>
@@ -319,7 +319,7 @@ export function Filter(props) {
               />
             </FormGroup>
           )}
-          <Typography mt={8} variant="h6">
+          <Typography variant="h6" sx={{ mt: 8 }}>
             {t("referenced-models")}
           </Typography>
           <Controller
@@ -342,10 +342,10 @@ export function Filter(props) {
               />
             )}
           />
-          <Typography mt={8} variant="h6">
+          <Typography variant="h6" sx={{ mt: 8 }}>
             {t("last-updated")}
           </Typography>
-          <Stack direction="row" alignItems="baseline" spacing={2}>
+          <Stack direction="row" spacing={2} sx={{ alignItems: "baseline" }}>
             <Typography>{t("from")}</Typography>
             <Controller
               name="publishedFrom"

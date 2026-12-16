@@ -159,8 +159,8 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
 
   return (
     <>
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-end" spacing={2}>
-        <Typography variant="h4" mt={6} ml={1} sx={{ flexGrow: 1 }}>
+      <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "flex-end" }}>
+        <Typography variant="h4" sx={{ mt: 6, ml: 1, flexGrow: 1 }}>
           {filteredModels.length + " " + t("models-found", { count: filteredModels.length })}
         </Typography>
         <ButtonGroup>
@@ -229,8 +229,8 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
             filteredModels
               .slice((page - 1) * modelsPerPage, (page - 1) * modelsPerPage + modelsPerPage)
               .map((model) => (
-                <Box key={model.id} mt={6} direction="column" alignItems="flex-start">
-                  <Stack direction="row" flexWrap="wrap" alignItems="center">
+                <Box key={model.id} direction="column" sx={{ mt: 6, alignItems: "flex-start" }}>
+                  <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center" }}>
                     <Button sx={{ color: "text.primary", textTransform: "none" }}>
                       <Link
                         style={{ color: "inherit", textDecoration: "inherit", fontSize: 20, margin: -1 }}
@@ -250,39 +250,41 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
                   </Stack>
                   <Stack
                     direction={{ xs: "column", sm: "column", md: "row" }}
-                    alignItems={{ xs: "flex-start", sm: "flex-start", md: "flex-end" }}
-                    flexWrap="wrap"
-                    sx={{ color: "text.secondary" }}
+                    sx={{
+                      alignItems: { xs: "flex-start", sm: "flex-start", md: "flex-end" },
+                      flexWrap: "wrap",
+                      color: "text.secondary",
+                    }}
                   >
                     {!!model.title && (
-                      <Box ml={1} mt={1}>
+                      <Box sx={{ ml: 1, mt: 1 }}>
                         <TitleIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                         {t("title")}: {model.title}
                       </Box>
                     )}
-                    <Box ml={1} mt={1}>
+                    <Box sx={{ ml: 1, mt: 1 }}>
                       <SellIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                       {t("schema-language")}: {SchemaLanguages[model.schemaLanguage]}
                     </Box>
-                    <Box ml={1} mt={1}>
+                    <Box sx={{ ml: 1, mt: 1 }}>
                       <CloudQueueIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                       {t("model-repository")}: {model.modelRepository}
                     </Box>
-                    <Box ml={1} mt={1}>
+                    <Box sx={{ ml: 1, mt: 1 }}>
                       <FlagIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                       {t("latest-version")}: {model.version}
                     </Box>
-                    <Box ml={1} mt={1}>
+                    <Box sx={{ ml: 1, mt: 1 }}>
                       <EditIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                       {t("issuer")}: {model.issuer}
                     </Box>
                     {model.publishingDate && (
-                      <Box ml={1} mt={1}>
+                      <Box sx={{ ml: 1, mt: 1 }}>
                         <RestoreIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                         {t("last-updated")}: {new Date(model.publishingDate).toLocaleDateString()}
                       </Box>
                     )}
-                    <Box ml={1} mt={1}>
+                    <Box sx={{ ml: 1, mt: 1 }}>
                       <InsertDriveFileIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                       {t("file")}:{" "}
                       {model.uri ? (
@@ -294,7 +296,7 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
                       )}
                     </Box>
                     {model.furtherInformation && (
-                      <Box ml={1} mt={1}>
+                      <Box sx={{ ml: 1, mt: 1 }}>
                         <InfoIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                         <a href={model.furtherInformation} target="_blank" rel="noreferrer">
                           {t("more-information")}
