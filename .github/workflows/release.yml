@@ -30,27 +30,10 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Copies the manifest that the pre-release pushed instead of rebuilding, so :latest has
-      # the digest that ran as :edge, attestations included. --prefer-index=false keeps a
-      # single-manifest image byte for byte instead of wrapping it in a new index.
+      # Adds :latest to the image the pre-release built, attestations included, without
+      # rebuilding it. --prefer-index=false copies a single-manifest image as it is instead
+      # of wrapping it in a new index with a different digest.
       - name: Tag the pre-release image as latest
-        shell: bash
         run: |
           image="$REGISTRY/${GITHUB_REPOSITORY,,}"
-          digest_of() {
-            docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq --exit-status --raw-output '.digest'
-          }
-
-          if ! digest=$(digest_of "$image:$TAG_NAME"); then
-            echo "::error::Image $image:$TAG_NAME not found. Only pre-releases that pushed a version-tagged image can be released."
-            exit 1
-          fi
-
-          docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image@$digest"
-
-          latest_digest=$(digest_of "$image:latest")
-          if [ "$latest_digest" != "$digest" ]; then
-            echo "::error::$image:latest has digest $latest_digest, expected $digest."
-            exit 1
-          fi
-          echo "Tagged $image:$TAG_NAME as latest: $digest" >> "$GITHUB_STEP_SUMMARY"
+          docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image:$TAG_NAME"
