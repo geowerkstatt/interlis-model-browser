@@ -8,6 +8,12 @@ on:
 
 permissions: {}
 
+# Runs one at a time in push order, so :edge always ends up on the newest commit and no
+# commit loses its pre-release.
+concurrency:
+  group: ${{ github.workflow }}
+  queue: max
+
 env:
   REGISTRY: ghcr.io
 
@@ -15,6 +21,7 @@ jobs:
   create-pre-release:
     runs-on: ubuntu-latest
     name: Build and push Docker image and create a new GitHub pre-release
+    timeout-minutes: 20
     permissions:
       contents: write # create the pre-release and its tag
       packages: write # push the image to ghcr.io

@@ -11,6 +11,11 @@ on:
 
 permissions: {}
 
+# Runs one at a time in release order, so :latest always ends up on the last released image.
+concurrency:
+  group: ${{ github.workflow }}
+  queue: max
+
 env:
   REGISTRY: ghcr.io
   TAG_NAME: ${{ github.event.inputs.TAG_NAME || github.event.release.tag_name }}
@@ -19,6 +24,7 @@ jobs:
   retag-docker-image:
     runs-on: ubuntu-latest
     name: Tag the pre-release Docker image as latest
+    timeout-minutes: 10
     permissions:
       packages: write # add the latest tag on ghcr.io
 
