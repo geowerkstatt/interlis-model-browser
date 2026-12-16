@@ -53,6 +53,13 @@ test("filters by schema language", async ({ page }) => {
   await applyFilter(page);
 
   await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
+  await expect(modelLinks(page)).toHaveText([
+    "Wasser_Leitungen_V1",
+    "Gewaesserschutz_V1",
+    "Fischerei_V1",
+    "SO_Gewaesser_V1",
+    "Grundwasser_V1_1",
+  ]);
 });
 
 test("filters by issuer, including models without one", async ({ page }) => {
@@ -111,6 +118,17 @@ test("hides the results found through referenced models together with another fi
 
   // 12 models without Grundwasser_V1_1 (INTERLIS 1), Hydrologie_V1 and SO_Naturgefahren_V1 (dependsOnModel results).
   await expect(resultCount(page)).toHaveText("9 Modelle gefunden");
+  await expect(modelLinks(page)).toHaveText([
+    "Wasser",
+    "Wasserbau_V2",
+    "SO_Wasserrechte_V1",
+    "Abwasser_V2",
+    "Wasser_Leitungen_V1",
+    "Gewaesserschutz_V1",
+    "Fischerei_V1",
+    "SO_Gewaesser_V1",
+    "SO_Wald_V1",
+  ]);
 });
 
 test("brings back all results with reset", async ({ page }) => {
