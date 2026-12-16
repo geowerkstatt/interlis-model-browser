@@ -149,6 +149,7 @@ export function Home() {
       }
     }
     setFilterDefaultValues(location.state?.filterDefaultValues || null);
+    // oxlint-disable-next-line react/exhaustive-deps -- mount-only URL sync and first search, #304 and #303 replace it
   }, []);
 
   return (

@@ -154,6 +154,7 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
           ),
       },
     ],
+    // oxlint-disable-next-line react/exhaustive-deps -- link state from props, #304 moves it to the URL
     [t],
   );
 
