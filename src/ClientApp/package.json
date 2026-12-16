@@ -33,7 +33,6 @@
     "start-server-and-test": "^2.0.3"
   },
   "scripts": {
-    "prestart": "node aspnetcore-https && node aspnetcore-react",
     "start": "vite",
     "build": "vite build",
     "test": "start-server-and-test start http-get://localhost:44416 cy:run",
