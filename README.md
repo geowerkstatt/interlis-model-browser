@@ -107,4 +107,10 @@ Alle Einstellungen lassen sich auch als Umgebungsvariablen setzen, dabei wird `:
 
 ## Neue Version erstellen
 
-Ein neuer GitHub _Pre-release_ wird bei jeder Änderung auf [main](https://github.com/GeoWerkstatt/interlis-model-browser) [automatisch](./.github/workflows/pre-release.yml) erstellt. In diesem Kontext wird auch ein neues Docker Image mit dem Tag _:edge_ und der Version des Pre-releases (bspw.: _:v1.2.3_) erstellt und in die [GitHub Container Registry (ghcr.io)](https://github.com/geowerkstatt/interlis-model-browser/pkgs/container/interlis-model-browser) gepusht. Das Image enthält eine SBOM und eine Provenance-Attestation. Der definitive Release erfolgt, indem die Checkbox _This is a pre-release_ eines beliebigen Pre-releases entfernt wird. In der Folge wird genau dieses Docker Image, ohne neu gebaut zu werden, in der ghcr.io Registry mit dem Tag _:latest_ [ergänzt](./.github/workflows/release.yml).
+Ein neuer GitHub _Pre-release_ wird bei jeder Änderung auf [main](https://github.com/GeoWerkstatt/interlis-model-browser) [automatisch](./.github/workflows/pre-release.yml) erstellt. In diesem Kontext wird auch ein neues Docker Image mit dem Tag _:edge_ und der Version des Pre-releases (bspw.: _:v1.2.3_) erstellt und in die [GitHub Container Registry (ghcr.io)](https://github.com/geowerkstatt/interlis-model-browser/pkgs/container/interlis-model-browser) gepusht. Das Image enthält eine SBOM und eine Provenance-Attestation. Änderungen, die Benutzer, Betreiber oder Integratoren betreffen, werden im Abschnitt `## [Unreleased]` der [CHANGELOG.md](./CHANGELOG.md) eingetragen.
+
+Definitiven Release erstellen:
+
+1. Beim neuesten Pre-release die Checkbox _This is a pre-release_ entfernen.
+2. Warten, bis der [Release-Workflow](./.github/workflows/release.yml) durchgelaufen ist. Er ergänzt das Docker Image dieses Pre-releases mit dem Tag _:latest_, übernimmt `## [Unreleased]` als Release Notes und öffnet den Pull Request _Mark version x.y.z as released_.
+3. Diesen Pull Request vor dem nächsten Release mergen.
