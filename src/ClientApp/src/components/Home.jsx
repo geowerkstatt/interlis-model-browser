@@ -155,7 +155,7 @@ export function Home() {
   return (
     <Box name="home">
       <form onSubmit={handleSubmit(onSubmit)} name="search-form">
-        <Stack mt={20} direction="row" justifyContent="space-between" alignItems="strech">
+        <Stack direction="row" sx={{ mt: 20, justifyContent: "space-between", alignItems: "strech" }}>
           <Autocomplete
             freeSolo
             inputValue={inputValue}
@@ -181,8 +181,9 @@ export function Home() {
                 variant="outlined"
                 {...register("searchInput")}
                 slotProps={{
+                  ...params.slotProps,
                   input: {
-                    ...params.InputProps,
+                    ...params.slotProps.input,
                     style: {
                       padding: 10,
                     },
@@ -220,7 +221,7 @@ export function Home() {
         </Stack>
       </form>
       {!models && loading && (
-        <Box mt={10}>
+        <Box sx={{ mt: 10 }}>
           <CircularProgress />
         </Box>
       )}

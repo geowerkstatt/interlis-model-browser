@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Changed
 
 - Every pre-release publishes its Docker image under its version tag (for example `:v1.0.200`) in addition to `:edge`, with an SBOM and a provenance attestation. A release adds `:latest` to exactly that image instead of building a new one, so the released image is the one that ran as pre-release.
+- The web interface supports Chrome and Edge from version 111, Firefox from 114 and Safari from 16.4, all released in 2023. Before, it supported Chrome 87, Edge 88, Firefox 78 and Safari 14. Older browsers may no longer load it.
 
 ### Fixed
 

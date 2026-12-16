@@ -98,7 +98,7 @@ export function EmbedDialog(props) {
       <DialogTitle>{t("generate-embed-tag")}</DialogTitle>
       <DialogContent>
         <DialogContentText>{t("generate-embed-tag-instructions")}</DialogContentText>
-        <Stack mt={5} mb={5} direction="row" justifyContent="flex-start" alignItems="flex-end">
+        <Stack direction="row" sx={{ mt: 5, mb: 5, justifyContent: "flex-start", alignItems: "flex-end" }}>
           <TextField
             margin="dense"
             onChange={(e) => setWidth(e.target.value)}
@@ -144,15 +144,17 @@ export function EmbedDialog(props) {
           <AccordionDetails>
             <DialogContentText>{t("additional-optional-filter-criteria-instructions")}</DialogContentText>
 
-            <Stack mt={5} direction="row" alignItems="flex-end">
+            <Stack direction="row" sx={{ mt: 5, alignItems: "flex-end" }}>
               <FormControl fullWidth>
                 <TextField
                   select
                   label={t("chose-one-or-more-schema-languages")}
-                  SelectProps={{
-                    multiple: true,
-                    value: schemaLanguages,
-                    onChange: handleSchemaLanguageSelect,
+                  slotProps={{
+                    select: {
+                      multiple: true,
+                      value: schemaLanguages,
+                      onChange: handleSchemaLanguageSelect,
+                    },
                   }}
                 >
                   <MenuItem value={"ili1"}>ili1</MenuItem>
@@ -163,7 +165,7 @@ export function EmbedDialog(props) {
                 </TextField>
               </FormControl>
             </Stack>
-            <DialogContentText mt={5}>{t("comma-seperated-filter-criteria-instructions")}</DialogContentText>
+            <DialogContentText sx={{ mt: 5 }}>{t("comma-seperated-filter-criteria-instructions")}</DialogContentText>
 
             <TextField
               margin="dense"
@@ -201,7 +203,7 @@ export function EmbedDialog(props) {
           </AccordionDetails>
         </Accordion>
 
-        <Stack direction="row" alignItems="flex-end">
+        <Stack direction="row" sx={{ alignItems: "flex-end" }}>
           <TextField
             value={`<iframe src="https://ilimodels.ch/${
               url.search
@@ -227,7 +229,7 @@ export function EmbedDialog(props) {
             </IconButton>
           </Tooltip>
         </Stack>
-        <Stack direction="row" alignItems="flex-end">
+        <Stack direction="row" sx={{ alignItems: "flex-end" }}>
           <TextField
             value={`<embed type="text/html" src="https://ilimodels.ch/${
               url.search

@@ -66,7 +66,7 @@ export function Detail() {
   }, [md5, name, t]);
 
   return (
-    <Box mt={10}>
+    <Box sx={{ mt: 10 }}>
       {location?.state !== null ? (
         <Button variant="outlined" onClick={backToSearch} startIcon={<ArrowBackIosIcon />}>
           {t("back-to-search")}
@@ -77,53 +77,53 @@ export function Detail() {
         </Button>
       )}
       {!model && loading && (
-        <Box mt={10}>
+        <Box sx={{ mt: 10 }}>
           <CircularProgress />
         </Box>
       )}
       {!model && !loading && (
-        <Typography mt={5} variant="h6">
+        <Typography variant="h6" sx={{ mt: 5 }}>
           {t("invalid-model-url")}
         </Typography>
       )}
       {model && (
         <>
-          <Stack direction="row" alignItems="flex-end" flexWrap="wrap" sx={{ color: "text.secondary" }}>
-            <Typography mt={5} variant="h4">
+          <Stack direction="row" sx={{ alignItems: "flex-end", flexWrap: "wrap", color: "text.secondary" }}>
+            <Typography variant="h4" sx={{ mt: 5 }}>
               {model?.name}
             </Typography>
             <Box>{model.tags && model.tags.map((tag) => <Chip key={tag} sx={{ margin: 1 }} label={tag} />)}</Box>
           </Stack>
-          <Stack direction="column" alignItems="flex-start" sx={{ color: "text.secondary" }}>
+          <Stack direction="column" sx={{ alignItems: "flex-start", color: "text.secondary" }}>
             {!!model.title && (
-              <Box ml={1} mt={1}>
+              <Box sx={{ ml: 1, mt: 1 }}>
                 <TitleIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                 {t("title")}: {model.title}
               </Box>
             )}
-            <Box ml={1} mt={1}>
+            <Box sx={{ ml: 1, mt: 1 }}>
               <SellIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
               {t("schema-language")}: {SchemaLanguages[model.schemaLanguage]}
             </Box>
-            <Box ml={1} mt={1}>
+            <Box sx={{ ml: 1, mt: 1 }}>
               <CloudQueueIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
               {t("model-repository")}: {model.modelRepository.title + " [" + model.modelRepository.name + "]"}
             </Box>
-            <Box ml={1} mt={1}>
+            <Box sx={{ ml: 1, mt: 1 }}>
               <FlagIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
               {t("latest-version")}: {model.version}
             </Box>
-            <Box ml={1} mt={1}>
+            <Box sx={{ ml: 1, mt: 1 }}>
               <EditIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
               {t("issuer")}: {model.issuer}
             </Box>
             {model.publishingDate && (
-              <Box ml={1} mt={1}>
+              <Box sx={{ ml: 1, mt: 1 }}>
                 <RestoreIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                 {t("last-updated")}: {new Date(model.publishingDate).toLocaleDateString()}
               </Box>
             )}
-            <Box ml={1} mt={1}>
+            <Box sx={{ ml: 1, mt: 1 }}>
               <InsertDriveFileIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
               {t("file")}:{" "}
               {model.uri ? (
@@ -135,7 +135,7 @@ export function Detail() {
               )}
             </Box>
             {model.dependsOnModel?.length > 0 && (
-              <Box ml={1} mt={1}>
+              <Box sx={{ ml: 1, mt: 1 }}>
                 <HubIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                 {t("referenced-models")}:
                 {model.dependsOnModel &&
@@ -151,7 +151,7 @@ export function Detail() {
               </Box>
             )}
             {model.catalogueFiles?.length > 0 && (
-              <Box ml={1} mt={1}>
+              <Box sx={{ ml: 1, mt: 1 }}>
                 <AutoStoriesIcon sx={{ mb: -0.5, mr: 0.5 }} />
                 {t("catalogue-files")}:{" "}
                 {model.catalogueFiles &&
@@ -173,7 +173,7 @@ export function Detail() {
               </Box>
             )}
             {model.technicalContact && (
-              <Box ml={1} mt={1}>
+              <Box sx={{ ml: 1, mt: 1 }}>
                 <MailIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                 <a href={model.technicalContact} target="_blank" rel="noreferrer">
                   {t("technical-contact")}
@@ -181,7 +181,7 @@ export function Detail() {
               </Box>
             )}
             {model.furtherInformation && (
-              <Box ml={1} mt={1}>
+              <Box sx={{ ml: 1, mt: 1 }}>
                 <InfoIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
                 <a href={model.furtherInformation} target="_blank" rel="noreferrer">
                   {t("more-information")}
