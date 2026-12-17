@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { QueryClient, keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterValues } from "./components/FilterValues";
-import { filterRepoTree, getAllModels, sortRepositoryTree } from "./components/Utils";
+import { getAllModels, sortRepositoryTree } from "./components/Utils";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const RETRY_DELAY_MS = 1000;
@@ -120,10 +120,8 @@ async function fetchSearchResults(query, filters, signal) {
   if (repositoryTree === null) {
     return noSearchResults;
   }
-  // Filter returned repo tree on client to mimic client filter behaviour. Should be moved to backend.
-  const filteredTree = filterRepoTree(repositoryTree, filters[FilterValues.RepositoryNames]);
-  sortRepositoryTree(filteredTree.subsidiarySites);
-  return { repositoryTree: filteredTree, models: getAllModels(filteredTree).sort(byRelevanceTo(query)) };
+  sortRepositoryTree(repositoryTree.subsidiarySites);
+  return { repositoryTree, models: getAllModels(repositoryTree).sort(byRelevanceTo(query)) };
 }
 
 /** Exact name match first, then direct matches before dependsOnModel matches, then newest. */

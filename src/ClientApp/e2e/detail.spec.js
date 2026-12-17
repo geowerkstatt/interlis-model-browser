@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { wasserFileContent } from "./fixtures/modelDetails.js";
 import { md5Of, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
-import { applyFilter, openFilter, resultCount } from "./support/ui.js";
+import { modelLinks, openFilter, resultCount } from "./support/ui.js";
 
 const wasser = `/detail/${md5Of(1)}/Wasser`;
 const wasserLeitungen = `/detail/${md5Of(2)}/Wasser_Leitungen_V1`;
@@ -14,7 +14,8 @@ test("opens a model from the result list and shows its details, file and catalog
 
   await page.getByRole("link", { name: "Wasser", exact: true }).click();
 
-  await expect(page).toHaveURL(new RegExp(`${wasser}$`));
+  // The detail page carries the search it was opened from, as its way back.
+  await expect(page).toHaveURL(new RegExp(`${wasser}\\?query=Wasser$`));
   await expect(page.getByRole("heading", { name: "Wasser", exact: true })).toBeVisible();
   await expect(page.getByText("Modellablage: INTERLIS Modellablage [interlis.ch]")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Modellvorschau" })).toHaveValue(wasserFileContent);
@@ -92,7 +93,6 @@ test("goes back to the search with the filters it had applied", async ({ page })
   await page.goto("/?query=Wasser");
   await openFilter(page);
   await page.getByRole("checkbox", { name: "INTERLIS 2.4" }).uncheck();
-  await applyFilter(page);
   await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
   await page.getByRole("link", { name: "Wasser_Leitungen_V1", exact: true }).click();
 
@@ -100,6 +100,34 @@ test("goes back to the search with the filters it had applied", async ({ page })
 
   await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
   await expect(page.getByRole("checkbox", { name: "INTERLIS 2.4" })).not.toBeChecked();
+});
+
+test("goes back to the search on the page of the list it showed", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/?query=Wasser");
+  await page.getByRole("navigation").getByRole("button", { name: /\b2$/ }).click();
+  await page.getByRole("link", { name: "Hydrologie_V1", exact: true }).click();
+  await expect(page).toHaveURL(/\/detail\/.*\/Hydrologie_V1\?query=Wasser&page=2$/);
+
+  await page.getByRole("button", { name: "Zurück zur Suche", exact: true }).click();
+
+  await expect(modelLinks(page)).toHaveText(["SO_Naturgefahren_V1", "Hydrologie_V1"]);
+  await expect(page.getByRole("navigation").getByRole("button", { name: /\b2$/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("goes back to the search in the table view", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/?query=Wasser");
+  await page.getByRole("button", { name: "Tabelle" }).click();
+  await page.getByRole("grid").getByRole("link", { name: "Wasser", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Wasser", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Zurück zur Suche", exact: true }).click();
+
+  await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "13");
 });
 
 test("offers the way to the search when a detail page was opened directly", async ({ page }) => {

@@ -69,8 +69,7 @@ test("builds the embed code from the chosen size and filters", async ({ page }) 
 test.describe("with clipboard access", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-  test.fixme("copies exactly the embed tag it shows", async ({ page }) => {
-    // The copy handler writes "https://ilimodels.ch//" with two slashes (EmbedDialog.jsx).
+  test("copies exactly the embed tag it shows", async ({ page }) => {
     await mockApi(page);
     await page.goto("/");
     const dialog = await openEmbedDialog(page);

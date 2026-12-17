@@ -18,7 +18,7 @@ test("shows the same models in the table view and opens a model from it", async 
   await expect(tableLinks).toHaveCount(searchModels.length);
   expect((await tableLinks.allTextContents()).sort()).toEqual(searchModels.map((model) => model.name).sort());
   await table.getByRole("link", { name: "Wasser", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/detail/${md5Of(1)}/Wasser$`));
+  await expect(page).toHaveURL(new RegExp(`/detail/${md5Of(1)}/Wasser\\?query=Wasser&view=table$`));
 });
 
 test("shows and hides columns of the table view with the column chooser", async ({ page }) => {
