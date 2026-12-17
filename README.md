@@ -57,7 +57,23 @@ Folgende Komponenten müssen auf dem Entwicklungsrechner installiert sein:
 Hinweise:
 
 * Beim Start liest die Applikation sofort alle Repositories ab `Crawler:RootRepositoryUri` ein und wiederholt dies täglich um 01:00 Uhr. Bei einer leeren Datenbank erscheinen Suchresultate erst, wenn der erste Durchlauf abgeschlossen ist.
-* Das Datenbankschema wird beim Start automatisch erstellt, es gibt keine Migrationen. Nach Änderungen am Datenmodell (`src/Models`) muss die Datenbank `repobrowser` gelöscht werden (z.B. in pgAdmin), damit sie beim nächsten Start neu erstellt wird.
+* Beim Start wendet die Applikation alle ausstehenden Migrationen aus `src/Migrations` an und erstellt die Datenbank, falls sie fehlt. Eine Datenbank, die noch ohne Migrationen erstellt wurde, übernimmt sie samt Daten.
+
+### Datenmodell ändern
+
+Jede Änderung an den Entitäten in `src/Models` oder an `RepoBrowserContext` braucht eine Migration. Dafür einmalig das Werkzeug `dotnet-ef` installieren:
+
+```sh
+dotnet tool install --global dotnet-ef
+```
+
+Danach die Migration erstellen und die erzeugten Dateien in `src/Migrations` prüfen:
+
+```sh
+dotnet ef migrations add <Name> --project src --startup-project src
+```
+
+Die Applikation wendet die Migration beim nächsten Start an, auch in Produktion. Fehlt eine Migration, schlägt der Test `ModelHasNoChangesWithoutMigration` fehl.
 
 ### Gesamtsystem mit Docker Compose
 

@@ -351,3 +351,7 @@ dotnet_diagnostic.CA1002.severity = silent
 [**/XmlModels/*.cs]
 dotnet_diagnostic.CA1819.severity = none
 dotnet_diagnostic.SA1300.severity = none
+
+# EF Core scaffolds migrations in its own style; analyzers and dotnet format skip them as generated code.
+[**/Migrations/*.cs]
+generated_code = true

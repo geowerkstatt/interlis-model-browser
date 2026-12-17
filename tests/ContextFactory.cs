@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace ModelRepoBrowser;
@@ -26,14 +27,27 @@ internal static class ContextFactory
         }
     }
 
-    public static RepoBrowserContext CreateContext()
-    {
-        var connectionString = databaseContainer?.GetConnectionString()
-            ?? throw new InvalidOperationException($"The test database is not running. Call {nameof(StartDatabaseAsync)} first.");
+    /// <summary>
+    /// Creates a context for the seeded test database.
+    /// </summary>
+    public static RepoBrowserContext CreateContext() => CreateContext(GetConnectionString());
 
-        return new RepoBrowserContext(
-            new DbContextOptionsBuilder<RepoBrowserContext>().UseNpgsql(connectionString).Options);
+    /// <summary>
+    /// Creates a context for a separate database in the same container, for tests that need an empty or unseeded database.
+    /// The database is not created; <see cref="DatabaseSchemaExtensions.UpdateSchemaAsync"/> creates it if needed.
+    /// </summary>
+    public static RepoBrowserContext CreateContextForDatabase(string databaseName)
+    {
+        var connectionString = new NpgsqlConnectionStringBuilder(GetConnectionString()) { Database = databaseName }.ConnectionString;
+        return CreateContext(connectionString);
     }
+
+    private static RepoBrowserContext CreateContext(string connectionString) =>
+        new(new DbContextOptionsBuilder<RepoBrowserContext>().UseNpgsql(connectionString).Options);
+
+    private static string GetConnectionString() =>
+        databaseContainer?.GetConnectionString()
+            ?? throw new InvalidOperationException($"The test database is not running. Call {nameof(StartDatabaseAsync)} first.");
 
     // Dependabot keeps the image of the db service in docker-compose.yml up to date, so the tests
     // follow it instead of pinning a Postgres version of their own.
