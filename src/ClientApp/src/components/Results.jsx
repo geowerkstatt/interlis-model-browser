@@ -29,14 +29,14 @@ import {
   tablePageSizeParam,
   withChanges,
 } from "./SearchParams";
-import { ColumnsPanelTrigger, DataGrid } from "@mui/x-data-grid";
+import { ColumnsPanelTrigger, DataGrid, useGridRootProps } from "@mui/x-data-grid";
 
 function ColumnsToolbar() {
-  const { t } = useTranslation("common");
+  const { localeText } = useGridRootProps();
   return (
     <Stack direction="row" spacing={2} sx={{ marginLeft: "5px" }}>
       <ColumnsPanelTrigger size="small" startIcon={<ViewColumnIcon />}>
-        {t("columns")}
+        {localeText.toolbarColumns}
       </ColumnsPanelTrigger>
     </Stack>
   );
