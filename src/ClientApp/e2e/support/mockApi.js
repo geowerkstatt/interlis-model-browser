@@ -14,7 +14,10 @@ import { searchResult } from "../fixtures/searchResult.js";
 export async function mockApi(page, handlers = {}) {
   const respond = {
     version: () => ({ body: "1.0.0", contentType: "text/plain" }),
-    search: () => ({ json: searchResult }),
+    search: (params) => {
+      const tree = keepRepositories(searchResult, params.getAll("repositoryNames"));
+      return tree ? { json: tree } : { status: 204 };
+    },
     suggest: () => ({ json: [] }),
     model: (md5, name) => {
       const details = findModelDetails(md5, name);
@@ -54,4 +57,21 @@ export async function mockApi(page, handlers = {}) {
   );
 
   return requests;
+}
+
+/**
+ * Applies the repository filter of `GET /search` to a repository tree, as the backend does: only the named
+ * repositories keep their models, and branches without models are pruned. Returns null when no model is left,
+ * for which the backend answers 204. Without names the tree stays as it is.
+ */
+function keepRepositories(tree, repositoryNames) {
+  if (repositoryNames.length === 0) {
+    return tree;
+  }
+  const prune = (node) => {
+    const subsidiarySites = node.subsidiarySites.map(prune).filter(Boolean);
+    const models = repositoryNames.includes(node.name) ? node.models : [];
+    return models.length > 0 || subsidiarySites.length > 0 ? { ...node, models, subsidiarySites } : null;
+  };
+  return prune(tree);
 }

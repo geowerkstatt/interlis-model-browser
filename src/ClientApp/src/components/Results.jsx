@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router";
+import { useState, useMemo } from "react";
+import { Link, useSearchParams } from "react-router";
 import { Box, Button, ButtonGroup, Chip, Pagination, Stack, Tooltip, Typography } from "@mui/material";
 import CloudQueueIcon from "@mui/icons-material/CloudQueue";
 import SellIcon from "@mui/icons-material/Sell";
@@ -18,6 +18,17 @@ import ViewColumnIcon from "@mui/icons-material/ViewColumn";
 import { useTranslation } from "react-i18next";
 import { Filter } from "./Filter";
 import { SchemaLanguages } from "./SchemaLanguages";
+import { filterModels, hasResultFilter, readResultFilter } from "./ResultFilter";
+import {
+  LIST_PAGE_SIZE,
+  SearchParams,
+  TABLE_PAGE_SIZES,
+  TABLE_VIEW,
+  readPage,
+  readTablePageSize,
+  tablePageSizeParam,
+  withChanges,
+} from "./SearchParams";
 import { ColumnsPanelTrigger, DataGrid } from "@mui/x-data-grid";
 
 function ColumnsToolbar() {
@@ -31,38 +42,54 @@ function ColumnsToolbar() {
   );
 }
 
-export function Results({ models, repositoryTree, searchUrl, filterDefaultValues, setFilterDefaultValues }) {
-  // The filter offers the repositories of the tree, which a search without matches does not have.
-  const hideFilter = searchUrl.searchParams.get("hideFilter") === "true" || !repositoryTree;
+/** Links to the detail page of a model. The link carries the current search, which is the detail page's way back. */
+function DetailLink({ model, style }) {
+  const [searchParams] = useSearchParams();
+  return (
+    <Link style={style} to={{ pathname: `/detail/${model.mD5}/${model.name}`, search: `?${searchParams}` }}>
+      {model.name}
+    </Link>
+  );
+}
+
+export function Results({ models, repositoryTree }) {
   const { t } = useTranslation("common");
-  const [page, setPage] = useState(1);
-  const [filterPanelExpanded, setFilterPanelExpanded] = useState(false);
-  const [filteredModels, setFilteredModels] = useState(models);
-  const [showResultsAsTable, setShowResultsAsTable] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The panel lists the repositories of the tree, which a search without matches does not have.
+  const canFilter = searchParams.get(SearchParams.HideFilter) !== "true" && !!repositoryTree;
+  // Opening and closing the panel changes no result, so it is no part of the URL. A URL with panel filters opens it.
+  const [isFilterOpen, setIsFilterOpen] = useState(() => hasResultFilter(searchParams));
+  // Without the panel nothing could show or remove its filters, so they do not apply.
+  const filteredModels = useMemo(
+    () => (canFilter ? filterModels(models, repositoryTree, readResultFilter(searchParams)) : models),
+    [canFilter, models, repositoryTree, searchParams],
+  );
 
-  const modelsPerPage = 10;
+  const showsTable = searchParams.get(SearchParams.View) === TABLE_VIEW;
+  const pageSize = showsTable ? readTablePageSize(searchParams) : LIST_PAGE_SIZE;
+  const pageCount = Math.max(1, Math.ceil(filteredModels.length / pageSize));
+  const page = Math.min(readPage(searchParams), pageCount);
 
-  const handleChangePage = (event, newPage) => {
-    setPage(newPage);
-  };
+  // View and page change no result, so they replace the history entry instead of adding one.
+  const changeSearchParams = (changes) => setSearchParams(withChanges(searchParams, changes), { replace: true });
 
-  const toggleFilter = () => {
-    setFilterPanelExpanded(!filterPanelExpanded);
-    setFilteredModels(models);
-  };
-
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- copies props into state, #304 computes it instead
-    setFilteredModels(models);
-    setFilterPanelExpanded(false);
-  }, [models]);
-
-  useEffect(() => {
-    if (filterDefaultValues) {
-      // oxlint-disable-next-line react/set-state-in-effect -- follows filter props, #304 reads filters from the URL
-      setFilterPanelExpanded(true);
+  const showTable = (table) => {
+    if (table !== showsTable) {
+      changeSearchParams({ [SearchParams.View]: table ? TABLE_VIEW : null, [SearchParams.Page]: null });
     }
-  }, [filterDefaultValues]);
+  };
+
+  const showPage = (newPage, newPageSize = pageSize) => {
+    if (newPage !== page || newPageSize !== pageSize) {
+      changeSearchParams({
+        [SearchParams.Page]: newPage > 1 ? newPage : null,
+        ...(showsTable && { [SearchParams.PageSize]: tablePageSizeParam(newPageSize) }),
+      });
+    }
+  };
+
+  const changeTablePagination = (paginationModel) =>
+    paginationModel.pageSize === pageSize ? showPage(paginationModel.page + 1) : showPage(1, paginationModel.pageSize);
 
   const resultTableColumns = useMemo(
     () => [
@@ -72,13 +99,7 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
         hideable: false,
         flex: 2,
         renderCell: (params) => (
-          <Link
-            style={{ textDecoration: "inherit", fontWeight: "bold" }}
-            to={{ pathname: "/detail/" + params.row.mD5 + "/" + params.row.name }}
-            state={{ searchQuery: searchUrl.search, filterDefaultValues: filterDefaultValues }}
-          >
-            {params.value}
-          </Link>
+          <DetailLink model={params.row} style={{ textDecoration: "inherit", fontWeight: "bold" }} />
         ),
       },
       {
@@ -169,7 +190,6 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
           ),
       },
     ],
-    // oxlint-disable-next-line react/exhaustive-deps -- link state from props, #304 moves it to the URL
     [t],
   );
 
@@ -180,37 +200,31 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
           {filteredModels.length + " " + t("models-found", { count: filteredModels.length })}
         </Typography>
         <ButtonGroup>
-          <Button startIcon={<ViewListIcon />} onClick={() => setShowResultsAsTable(false)}>
+          <Button startIcon={<ViewListIcon />} onClick={() => showTable(false)}>
             {t("list-view")}
           </Button>
-          <Button startIcon={<GridViewIcon />} onClick={() => setShowResultsAsTable(true)}>
+          <Button startIcon={<GridViewIcon />} onClick={() => showTable(true)}>
             {t("grid-view")}
           </Button>
         </ButtonGroup>
-        {!hideFilter && !filterPanelExpanded && (
-          <Button variant="outlined" startIcon={<FilterAltIcon />} onClick={toggleFilter}>
+        {canFilter && !isFilterOpen && (
+          <Button variant="outlined" startIcon={<FilterAltIcon />} onClick={() => setIsFilterOpen(true)}>
             {t("filter")}
           </Button>
         )}
       </Stack>
-      {filterPanelExpanded && !hideFilter && (
-        <Filter
-          models={models}
-          filteredModels={filteredModels}
-          repositoryTree={repositoryTree}
-          setFilteredModels={setFilteredModels}
-          setPage={setPage}
-          filterDefaultValues={filterDefaultValues ?? null}
-          setFilterDefaultValues={setFilterDefaultValues}
-          setFilterPanelExpanded={setFilterPanelExpanded}
-        ></Filter>
+      {canFilter && isFilterOpen && (
+        <Filter models={models} repositoryTree={repositoryTree} onClose={() => setIsFilterOpen(false)} />
       )}
-      {showResultsAsTable ? (
+      {showsTable ? (
         <Box sx={{ bgcolor: "background.paper", marginBottom: 8, marginTop: 4 }}>
-          {filteredModels?.length > 0 && (
+          {filteredModels.length > 0 && (
             <DataGrid
               rows={filteredModels}
               columns={resultTableColumns}
+              paginationModel={{ page: page - 1, pageSize }}
+              onPaginationModelChange={changeTablePagination}
+              pageSizeOptions={TABLE_PAGE_SIZES}
               disableColumnMenu
               disableColumnFilter
               disableDensitySelector
@@ -236,93 +250,87 @@ export function Results({ models, repositoryTree, searchUrl, filterDefaultValues
         </Box>
       ) : (
         <Box sx={{ width: "100%", bgcolor: "background.paper", marginBottom: 8 }}>
-          {filteredModels &&
-            filteredModels
-              .slice((page - 1) * modelsPerPage, (page - 1) * modelsPerPage + modelsPerPage)
-              .map((model) => (
-                <Box key={model.id} direction="column" sx={{ mt: 6, alignItems: "flex-start" }}>
-                  <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center" }}>
-                    <Button sx={{ color: "text.primary", textTransform: "none" }}>
-                      <Link
-                        style={{ color: "inherit", textDecoration: "inherit", fontSize: 20, margin: -1 }}
-                        to={{ pathname: "/detail/" + model.mD5 + "/" + model.name }}
-                        state={{ searchQuery: searchUrl.search, filterDefaultValues: filterDefaultValues }}
-                      >
-                        {model.name}
-                      </Link>
-                    </Button>
-                    {model.isDependOnModelResult && (
-                      <Tooltip title={t("search-term-was-found-in-depends-on-model")}>
-                        <HubIcon sx={{ color: "text.secondary", fontSize: 16 }} />
-                      </Tooltip>
-                    )}
-                    {model.tags &&
-                      model.tags.map((tag) => tag.length > 0 && <Chip key={tag} sx={{ margin: 1 }} label={tag} />)}
-                  </Stack>
-                  <Stack
-                    direction={{ xs: "column", sm: "column", md: "row" }}
-                    sx={{
-                      alignItems: { xs: "flex-start", sm: "flex-start", md: "flex-end" },
-                      flexWrap: "wrap",
-                      color: "text.secondary",
-                    }}
-                  >
-                    {!!model.title && (
-                      <Box sx={{ ml: 1, mt: 1 }}>
-                        <TitleIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
-                        {t("title")}: {model.title}
-                      </Box>
-                    )}
-                    <Box sx={{ ml: 1, mt: 1 }}>
-                      <SellIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
-                      {t("schema-language")}: {SchemaLanguages[model.schemaLanguage]}
-                    </Box>
-                    <Box sx={{ ml: 1, mt: 1 }}>
-                      <CloudQueueIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
-                      {t("model-repository")}: {model.modelRepository}
-                    </Box>
-                    <Box sx={{ ml: 1, mt: 1 }}>
-                      <FlagIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
-                      {t("latest-version")}: {model.version}
-                    </Box>
-                    <Box sx={{ ml: 1, mt: 1 }}>
-                      <EditIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
-                      {t("issuer")}: {model.issuer}
-                    </Box>
-                    {model.publishingDate && (
-                      <Box sx={{ ml: 1, mt: 1 }}>
-                        <RestoreIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
-                        {t("last-updated")}: {new Date(model.publishingDate).toLocaleDateString()}
-                      </Box>
-                    )}
-                    <Box sx={{ ml: 1, mt: 1 }}>
-                      <InsertDriveFileIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
-                      {t("file")}:{" "}
-                      {model.uri ? (
-                        <a href={model.uri} target="_blank" rel="noreferrer">
-                          {model.file}
-                        </a>
-                      ) : (
-                        model.file
-                      )}
-                    </Box>
-                    {model.furtherInformation && (
-                      <Box sx={{ ml: 1, mt: 1 }}>
-                        <InfoIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
-                        <a href={model.furtherInformation} target="_blank" rel="noreferrer">
-                          {t("more-information")}
-                        </a>
-                      </Box>
-                    )}
-                  </Stack>
+          {filteredModels.slice((page - 1) * pageSize, page * pageSize).map((model) => (
+            <Box key={model.id} direction="column" sx={{ mt: 6, alignItems: "flex-start" }}>
+              <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center" }}>
+                <Button sx={{ color: "text.primary", textTransform: "none" }}>
+                  <DetailLink
+                    model={model}
+                    style={{ color: "inherit", textDecoration: "inherit", fontSize: 20, margin: -1 }}
+                  />
+                </Button>
+                {model.isDependOnModelResult && (
+                  <Tooltip title={t("search-term-was-found-in-depends-on-model")}>
+                    <HubIcon sx={{ color: "text.secondary", fontSize: 16 }} />
+                  </Tooltip>
+                )}
+                {model.tags &&
+                  model.tags.map((tag) => tag.length > 0 && <Chip key={tag} sx={{ margin: 1 }} label={tag} />)}
+              </Stack>
+              <Stack
+                direction={{ xs: "column", sm: "column", md: "row" }}
+                sx={{
+                  alignItems: { xs: "flex-start", sm: "flex-start", md: "flex-end" },
+                  flexWrap: "wrap",
+                  color: "text.secondary",
+                }}
+              >
+                {!!model.title && (
+                  <Box sx={{ ml: 1, mt: 1 }}>
+                    <TitleIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                    {t("title")}: {model.title}
+                  </Box>
+                )}
+                <Box sx={{ ml: 1, mt: 1 }}>
+                  <SellIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                  {t("schema-language")}: {SchemaLanguages[model.schemaLanguage]}
                 </Box>
-              ))}
-          {filteredModels && filteredModels.length > modelsPerPage && (
+                <Box sx={{ ml: 1, mt: 1 }}>
+                  <CloudQueueIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                  {t("model-repository")}: {model.modelRepository}
+                </Box>
+                <Box sx={{ ml: 1, mt: 1 }}>
+                  <FlagIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                  {t("latest-version")}: {model.version}
+                </Box>
+                <Box sx={{ ml: 1, mt: 1 }}>
+                  <EditIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                  {t("issuer")}: {model.issuer}
+                </Box>
+                {model.publishingDate && (
+                  <Box sx={{ ml: 1, mt: 1 }}>
+                    <RestoreIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                    {t("last-updated")}: {new Date(model.publishingDate).toLocaleDateString()}
+                  </Box>
+                )}
+                <Box sx={{ ml: 1, mt: 1 }}>
+                  <InsertDriveFileIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                  {t("file")}:{" "}
+                  {model.uri ? (
+                    <a href={model.uri} target="_blank" rel="noreferrer">
+                      {model.file}
+                    </a>
+                  ) : (
+                    model.file
+                  )}
+                </Box>
+                {model.furtherInformation && (
+                  <Box sx={{ ml: 1, mt: 1 }}>
+                    <InfoIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                    <a href={model.furtherInformation} target="_blank" rel="noreferrer">
+                      {t("more-information")}
+                    </a>
+                  </Box>
+                )}
+              </Stack>
+            </Box>
+          ))}
+          {pageCount > 1 && (
             <Pagination
               sx={{ marginTop: 3 }}
               page={page}
-              count={Math.ceil(filteredModels.length / modelsPerPage)}
-              onChange={handleChangePage}
+              count={pageCount}
+              onChange={(event, newPage) => showPage(newPage)}
             />
           )}
         </Box>

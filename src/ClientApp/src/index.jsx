@@ -44,7 +44,9 @@ const root = createRoot(rootElement);
 const queryClient = createQueryClient();
 
 root.render(
-  <BrowserRouter basename={baseUrl}>
+  // The URL holds the search and the filters that controlled inputs show, so it changes at once, not in a transition
+  // that would show the previous value for a moment.
+  <BrowserRouter basename={baseUrl} useTransitions={false}>
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18next}>
         <App />

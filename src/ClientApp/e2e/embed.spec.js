@@ -9,9 +9,8 @@ async function openEmbedDialog(page) {
   return page.getByRole("dialog", { name: embedDialogTitle });
 }
 
-// The generated tags sit in unlabeled text fields; their value is the only thing that tells them apart.
-const iframeTag = (dialog) => dialog.locator('input[value^="<iframe"]');
-const embedTag = (dialog) => dialog.locator('input[value^="<embed"]');
+const iframeTag = (dialog) => dialog.getByRole("textbox", { name: "iFrame-Tag" });
+const embedTag = (dialog) => dialog.getByRole("textbox", { name: "Embed-Tag" });
 
 test("sends the filters of an embedded link with every search and hides the filter button", async ({ page }) => {
   const requests = await mockApi(page);
@@ -32,8 +31,7 @@ test("sends the filters of an embedded link with every search and hides the filt
 });
 
 test("lists only the models of the repositories named in an embedded link", async ({ page }) => {
-  // The app filters the returned tree by repository itself (Utils.filterRepoTree). When #304 moves this
-  // filter into the backend, the stub has to apply it instead.
+  // The backend filters by repository; the stub applies the same filter (mockApi.js).
   await mockApi(page);
 
   await page.goto("/?query=Wasser&repositoryNames=geo.admin.ch");
@@ -64,14 +62,14 @@ test("builds the embed code from the chosen size and filters", async ({ page }) 
     /src="https:\/\/ilimodels\.ch\/\?hideFilter=true&schemaLanguages=ili2_4&repositoryNames=geo\.admin\.ch"/;
   await expect(iframeTag(dialog)).toHaveValue(source);
   await expect(iframeTag(dialog)).toHaveValue(/width="1000" height="750"/);
+  await expect(iframeTag(dialog)).not.toBeEditable();
   await expect(embedTag(dialog)).toHaveValue(source);
 });
 
 test.describe("with clipboard access", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-  test.fixme("copies exactly the embed tag it shows", async ({ page }) => {
-    // The copy handler writes "https://ilimodels.ch//" with two slashes (EmbedDialog.jsx).
+  test("copies exactly the embed tag it shows", async ({ page }) => {
     await mockApi(page);
     await page.goto("/");
     const dialog = await openEmbedDialog(page);

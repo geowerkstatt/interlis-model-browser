@@ -88,14 +88,38 @@ test("runs the search of a shared link", async ({ page }) => {
   expect(requests.search.at(-1).get("query")).toBe("Wasser");
 });
 
-// On mount the freeSolo Autocomplete treats its value "" as a change and resets the input value to "" (Home.jsx).
-test.fixme("fills the search field from a shared link", async ({ page }) => {
+test("fills the search field from a shared link", async ({ page }) => {
   await mockApi(page);
 
   await page.goto("/?query=Wasser");
 
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
   await expect(searchInput(page)).toHaveValue("Wasser");
+});
+
+test("shows the term of the search the back button returns to, not text typed since", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/");
+  await searchFor(page, "Wasser");
+  await searchFor(page, "Boden");
+  await searchInput(page).fill("Ungesucht");
+
+  await page.goBack();
+
+  await expect(page).toHaveURL(/\/\?query=Wasser$/);
+  await expect(searchInput(page)).toHaveValue("Wasser");
+});
+
+test("adds no history entry when the same search is made again", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/");
+  await searchFor(page, "Wasser");
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+  await searchFor(page, "Wasser");
+
+  await page.goBack();
+
+  await expect(page).toHaveURL(/:44416\/$/);
 });
 
 test("shows zero models when nothing matches", async ({ page }) => {

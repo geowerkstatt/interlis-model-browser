@@ -15,9 +15,17 @@ All notable changes to this project are documented in this file. The format is b
 - Results of a search made before, for example when going back from a model's details, appear at once instead of loading again. After an hour they are refreshed in the background, so a page left open picks up the models of the nightly update.
 - Search suggestions appear once typing pauses, instead of being requested after every keystroke.
 - A search or a model that fails to load because of a network or server error is tried once more after a second, so a short glitch no longer shows zero models.
+- The address holds the search term, the filters, the list or table view and the page. Reloading the page, sharing its link or going back from a model's details shows the same results, with the filter panel open when it has filters set. The address of a model's details holds the search it was opened from, so the way back to it survives a reload.
+- Filters apply as soon as they change; the "Filter anwenden" button is gone. A new search starts without the filters of the panel and on its first page.
+- API: `GET /search` and `GET /search/suggest` with `repositoryNames` return only the models of the named repositories. Before, `/search` also returned the models of their parent and subsidiary repositories, and `/search/suggest` suggested those of their parent repositories.
 
 ### Fixed
 
 - The page declares the language of the user interface (German, French or Italian) instead of English, so screen readers and browser translation use the right language. It follows a switch in the language menu.
 - The results of the latest search are no longer replaced by those of an earlier search whose response arrives late.
 - A search without matches no longer offers the filter, which listed the repositories of an earlier search or failed to open.
+- A shared link with a search term shows the term in the search field.
+- The links of the table view lead back to the current search instead of the first one made on the page.
+- Hiding the results found through referenced models works on its own, without changing another filter.
+- The "last updated" filter includes the models updated on its last day.
+- The copy buttons of the embed dialog copy the tag as shown; the embed tag had a double slash in its address. Both tags have a space before `width`, and their fields are read-only and named for screen readers.

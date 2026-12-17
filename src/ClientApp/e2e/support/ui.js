@@ -1,10 +1,7 @@
 /** The search field, an MUI Autocomplete. */
 export const searchInput = (page) => page.getByRole("combobox", { name: "Nach INTERLIS Modellen suchen" });
 
-/**
- * Types the text into the search field and presses Enter. One Enter can send two search requests
- * (Autocomplete selection and form submit), so specs check the last recorded request.
- */
+/** Types the text into the search field and presses Enter. */
 export async function searchFor(page, text) {
   await searchInput(page).fill(text);
   await searchInput(page).press("Enter");
@@ -17,5 +14,3 @@ export const resultCount = (page) => page.getByRole("heading", { name: /gefunden
 export const modelLinks = (page) => page.getByRole("link").and(page.locator('[href*="/detail/"]'));
 
 export const openFilter = (page) => page.getByRole("button", { name: "Filter", exact: true }).click();
-
-export const applyFilter = (page) => page.getByRole("button", { name: "Filter anwenden" }).click();
