@@ -189,9 +189,9 @@ export function EmbedDialog(props) {
         </Accordion>
 
         {[
-          { element: "iframe", tag: iframeTag },
-          { element: "embed", tag: embedTag },
-        ].map(({ element, tag }) => (
+          { element: "iframe", tag: iframeTag, label: t("iframe-tag") },
+          { element: "embed", tag: embedTag, label: t("embed-tag") },
+        ].map(({ element, tag, label }) => (
           <Stack key={element} direction="row" sx={{ alignItems: "flex-end" }}>
             <TextField
               value={tag}
@@ -199,6 +199,7 @@ export function EmbedDialog(props) {
               type="text"
               fullWidth
               variant="outlined"
+              slotProps={{ input: { readOnly: true }, htmlInput: { "aria-label": label } }}
             />
             <Tooltip title={t("copy-to-clipboard")}>
               <IconButton onClick={() => navigator.clipboard.writeText(tag)}>

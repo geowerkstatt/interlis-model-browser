@@ -9,9 +9,8 @@ async function openEmbedDialog(page) {
   return page.getByRole("dialog", { name: embedDialogTitle });
 }
 
-// The generated tags sit in unlabeled text fields; their value is the only thing that tells them apart.
-const iframeTag = (dialog) => dialog.locator('input[value^="<iframe"]');
-const embedTag = (dialog) => dialog.locator('input[value^="<embed"]');
+const iframeTag = (dialog) => dialog.getByRole("textbox", { name: "iFrame-Tag" });
+const embedTag = (dialog) => dialog.getByRole("textbox", { name: "Embed-Tag" });
 
 test("sends the filters of an embedded link with every search and hides the filter button", async ({ page }) => {
   const requests = await mockApi(page);
@@ -63,6 +62,7 @@ test("builds the embed code from the chosen size and filters", async ({ page }) 
     /src="https:\/\/ilimodels\.ch\/\?hideFilter=true&schemaLanguages=ili2_4&repositoryNames=geo\.admin\.ch"/;
   await expect(iframeTag(dialog)).toHaveValue(source);
   await expect(iframeTag(dialog)).toHaveValue(/width="1000" height="750"/);
+  await expect(iframeTag(dialog)).not.toBeEditable();
   await expect(embedTag(dialog)).toHaveValue(source);
 });
 

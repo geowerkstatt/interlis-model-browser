@@ -15,6 +15,8 @@
   "from": "De",
   "generate-embed-tag-instructions": "Pour un résultat optimal, nous recommandons une largeur minimale de 900px et une hauteur minimale de 750px.",
   "generate-embed-tag": "Générer iFrame ou embed-tag pour l'intégration dans un site web externe",
+  "iframe-tag": "Balise iFrame",
+  "embed-tag": "Balise embed",
   "grid-view": "Tableau",
   "height": "Hauteur",
   "hide-filter": "Masquer le panneau de filtre",

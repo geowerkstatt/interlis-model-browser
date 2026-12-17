@@ -15,6 +15,8 @@
   "from": "Da",
   "generate-embed-tag-instructions": "Per ottenere i migliori risultati, consigliamo una larghezza minima di 900px e un'altezza minima di 750px.",
   "generate-embed-tag": "Genera iFrame o embed-tag  da incorporare in un sito web esterno",
+  "iframe-tag": "Tag iFrame",
+  "embed-tag": "Tag embed",
   "grid-view": "Tabella",
   "height": "Altezza",
   "hide-filter": "Nascondi pannello filtro",
