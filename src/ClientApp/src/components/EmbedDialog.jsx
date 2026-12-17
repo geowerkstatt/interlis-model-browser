@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Accordion,
   AccordionDetails,
@@ -25,6 +25,29 @@ import { useTranslation } from "react-i18next";
 import InputAdornment from "@mui/material/InputAdornment";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { FilterValues } from "./FilterValues";
+import { SearchParams, withChanges } from "./SearchParams";
+
+const PUBLIC_URL = "https://ilimodels.ch/";
+const IFRAME_SANDBOX = "allow-scripts allow-same-origin allow-storage-access-by-user-activation allow-forms";
+
+/** The values of a comma separated input, without blanks around them and without empty ones. */
+const valuesOf = (text) =>
+  text
+    .split(",")
+    .map((value) => value.trim())
+    .filter((value) => value !== "");
+
+/** The address of the public search page with the fixed filters of an embedded link. */
+function embeddedSearchUrl({ hideFilter, schemaLanguages, repositoryNames, issuers, dependsOnModels }) {
+  const search = withChanges(new URLSearchParams(), {
+    [SearchParams.HideFilter]: hideFilter,
+    [FilterValues.SchemaLanguages]: schemaLanguages,
+    [FilterValues.RepositoryNames]: valuesOf(repositoryNames),
+    [FilterValues.Issuers]: valuesOf(issuers),
+    [FilterValues.DependsOnModels]: valuesOf(dependsOnModels),
+  }).toString();
+  return search ? `${PUBLIC_URL}?${search}` : PUBLIC_URL;
+}
 
 export function EmbedDialog(props) {
   const { open, setOpen } = props;
@@ -33,65 +56,27 @@ export function EmbedDialog(props) {
   const [border, setBorder] = useState(true);
   const [hideFilter, setHideFilter] = useState(false);
   const [schemaLanguages, setSchemaLanguages] = useState([]);
-  const [repositoryNames, setRepositoryNames] = useState([]);
-  const [issuers, setIssuers] = useState([]);
-  const [dependsOnModels, setDependsOnModels] = useState([]);
-  const [url, setUrl] = useState("");
+  // The comma separated inputs as typed.
+  const [repositoryNames, setRepositoryNames] = useState("");
+  const [issuers, setIssuers] = useState("");
+  const [dependsOnModels, setDependsOnModels] = useState("");
 
   const { t } = useTranslation("common");
+
+  const src = embeddedSearchUrl({ hideFilter, schemaLanguages, repositoryNames, issuers, dependsOnModels });
+  const borderStyle = border ? "1px solid darkgrey" : "none";
+  const iframeTag = `<iframe src="${src}" width="${width}" height="${height}" style="border: ${borderStyle}" sandbox="${IFRAME_SANDBOX}"></iframe>`;
+  const embedTag = `<embed type="text/html" src="${src}" width="${width}" height="${height}" style="border: ${borderStyle}"></embed>`;
 
   const handleClose = () => {
     setOpen(false);
   };
 
-  const handleFilterChange = (event) => {
-    url.searchParams.delete("hideFilter");
-    const checked = event.target.checked;
-    setHideFilter(checked);
-    !!checked && url.searchParams.append("hideFilter", checked);
-  };
-
   const handleSchemaLanguageSelect = (event) => {
-    url.searchParams.delete(FilterValues.SchemaLanguages);
     const value = event.target.value;
-    const values = typeof value === "string" ? value.split(",") : value;
-    setSchemaLanguages(values);
-    values.forEach((language) => {
-      !!language && url.searchParams.append(FilterValues.SchemaLanguages, language);
-    });
+    // Browser autofill passes a comma separated string instead of an array.
+    setSchemaLanguages(typeof value === "string" ? valuesOf(value) : value);
   };
-
-  const handleRepositoryNamesChange = (event) => {
-    url.searchParams.delete(FilterValues.RepositoryNames);
-    const value = event.target.value;
-    const values = typeof value === "string" ? value.split(",") : value;
-    setRepositoryNames(values);
-    values.forEach((name) => {
-      !!name && url.searchParams.append(FilterValues.RepositoryNames, name);
-    });
-  };
-
-  const handleIssuersChange = (event) => {
-    url.searchParams.delete(FilterValues.Issuers);
-    const value = event.target.value;
-    const values = typeof value === "string" ? value.split(",") : value;
-    setIssuers(values);
-    values.forEach((issuer) => {
-      !!issuer && url.searchParams.append(FilterValues.Issuers, issuer);
-    });
-  };
-  const handleDepensOnModelsChange = (event) => {
-    url.searchParams.delete(FilterValues.DependsOnModels);
-    const value = event.target.value;
-    const values = typeof value === "string" ? value.split(",") : value;
-    setDependsOnModels(values);
-    values.forEach((model) => {
-      !!model && url.searchParams.append(FilterValues.DependsOnModels, model);
-    });
-  };
-
-  // oxlint-disable-next-line react/set-state-in-effect -- one-time init of the embed URL, #304 builds it from the filter state
-  useEffect(() => setUrl(new URL(window.location.origin)), []);
 
   return (
     <Dialog open={open} onClose={handleClose} fullWidth={true} maxWidth="lg">
@@ -131,7 +116,7 @@ export function EmbedDialog(props) {
           </FormGroup>
           <FormGroup>
             <FormControlLabel
-              control={<Switch checked={hideFilter} onChange={handleFilterChange} />}
+              control={<Switch checked={hideFilter} onChange={(e) => setHideFilter(e.target.checked)} />}
               label={t("hide-filter")}
             />
           </FormGroup>
@@ -170,7 +155,7 @@ export function EmbedDialog(props) {
             <TextField
               margin="dense"
               fullWidth
-              onChange={handleRepositoryNamesChange}
+              onChange={(e) => setRepositoryNames(e.target.value)}
               value={repositoryNames}
               label={t("model-repositories")}
               placeholder="models.geo.admin.ch,models.so.ch, ..."
@@ -181,7 +166,7 @@ export function EmbedDialog(props) {
             <TextField
               margin="dense"
               fullWidth
-              onChange={handleIssuersChange}
+              onChange={(e) => setIssuers(e.target.value)}
               value={issuers}
               label={t("issuers")}
               placeholder="http://www.interlis.ch/models,http://www.geo.admin.ch, ..."
@@ -192,7 +177,7 @@ export function EmbedDialog(props) {
             <TextField
               margin="dense"
               fullWidth
-              onChange={handleDepensOnModelsChange}
+              onChange={(e) => setDependsOnModels(e.target.value)}
               value={dependsOnModels}
               placeholder="CHAdminCodes_V2.ch,Dictionaries_V2, ..."
               label={t("referenced-models")}
@@ -203,58 +188,26 @@ export function EmbedDialog(props) {
           </AccordionDetails>
         </Accordion>
 
-        <Stack direction="row" sx={{ alignItems: "flex-end" }}>
-          <TextField
-            value={`<iframe src="https://ilimodels.ch/${
-              url.search
-            }"width="${width}" height="${height}" style="border: ${
-              border ? "1px solid darkgrey" : "none"
-            } " sandbox="allow-scripts allow-same-origin allow-storage-access-by-user-activation allow-forms"></iframe>`}
-            sx={{ bgcolor: "action.hover", marginTop: 5 }}
-            type="text"
-            fullWidth
-            variant="outlined"
-          />
-          <Tooltip title={t("copy-to-clipboard")}>
-            <IconButton
-              onClick={() => {
-                navigator.clipboard.writeText(
-                  `<iframe src="https://ilimodels.ch/${url.search}"width="${width}" height="${height}" style="border: ${
-                    border ? "1px solid darkgrey" : "none"
-                  } " sandbox="allow-scripts allow-same-origin allow-storage-access-by-user-activation allow-forms"></iframe>`,
-                );
-              }}
-            >
-              <ContentCopyIcon />
-            </IconButton>
-          </Tooltip>
-        </Stack>
-        <Stack direction="row" sx={{ alignItems: "flex-end" }}>
-          <TextField
-            value={`<embed type="text/html" src="https://ilimodels.ch/${
-              url.search
-            }"width="${width}" height="${height}" style="border: ${border ? "1px solid darkgrey" : "none"}"></embed>`}
-            sx={{ bgcolor: "action.hover", marginTop: 5 }}
-            type="text"
-            fullWidth
-            variant="outlined"
-          />
-          <Tooltip title={t("copy-to-clipboard")}>
-            <IconButton
-              onClick={() => {
-                navigator.clipboard.writeText(
-                  `<embed type="text/html" src="https://ilimodels.ch//${
-                    url.search
-                  }"width="${width}" height="${height}" style="border: ${
-                    border ? "1px solid darkgrey" : "none"
-                  }"></embed>`,
-                );
-              }}
-            >
-              <ContentCopyIcon />
-            </IconButton>
-          </Tooltip>
-        </Stack>
+        {[
+          { element: "iframe", tag: iframeTag, label: t("iframe-tag") },
+          { element: "embed", tag: embedTag, label: t("embed-tag") },
+        ].map(({ element, tag, label }) => (
+          <Stack key={element} direction="row" sx={{ alignItems: "flex-end" }}>
+            <TextField
+              value={tag}
+              sx={{ bgcolor: "action.hover", marginTop: 5 }}
+              type="text"
+              fullWidth
+              variant="outlined"
+              slotProps={{ input: { readOnly: true }, htmlInput: { "aria-label": label } }}
+            />
+            <Tooltip title={t("copy-to-clipboard")}>
+              <IconButton onClick={() => navigator.clipboard.writeText(tag)}>
+                <ContentCopyIcon />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+        ))}
       </DialogContent>
       <DialogActions>
         <Button onClick={handleClose}>{t("close")}</Button>

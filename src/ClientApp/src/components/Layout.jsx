@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import CodeIcon from "@mui/icons-material/Code";
 import {
   AppBar,
@@ -16,9 +16,10 @@ import { EmbedDialog } from "./EmbedDialog";
 import { ImpressumDialog } from "./ImpressumDialog";
 import { useTranslation } from "react-i18next";
 import interlisLogo from "../img/Interlis.png";
+import { useVersion } from "../queries";
 
 export function Layout(props) {
-  const [version, setVersion] = useState();
+  const { data: version } = useVersion();
   const [openImpressum, setOpenImpressum] = useState(false);
   const [openEmbed, setOpenEmbed] = useState(false);
 
@@ -26,15 +27,6 @@ export function Layout(props) {
 
   const handleClickOpenEmbed = () => setOpenEmbed(true);
   const handleClickOpenImpressum = () => setOpenImpressum(true);
-
-  useEffect(() => {
-    async function fetchData() {
-      const response = await fetch("/version");
-      setVersion(await response.text());
-    }
-
-    fetchData();
-  }, []);
 
   return (
     <div>

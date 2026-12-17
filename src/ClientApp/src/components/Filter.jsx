@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import {
   Autocomplete,
   Box,
@@ -14,356 +15,238 @@ import {
   Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import { useForm, Controller } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { TreeItem } from "@mui/x-tree-view/TreeItem";
-import { SchemaLanguages } from "./SchemaLanguages";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import dayjs from "dayjs";
+import { SchemaLanguages } from "./SchemaLanguages";
+import {
+  DATE_FORMAT,
+  ResultFilterParams,
+  hasResultFilter,
+  issuerOf,
+  noResultFilter,
+  readResultFilter,
+} from "./ResultFilter";
+import { SearchParams, withChanges } from "./SearchParams";
 
-export function Filter(props) {
-  const {
-    models,
-    filteredModels,
-    setFilteredModels,
-    setPage,
-    repositoryTree,
-    filterDefaultValues,
-    setFilterDefaultValues,
-    setFilterPanelExpanded,
-  } = props;
-  const [filterApplied, setFilterApplied] = useState(false);
-  const [hideReferencedModelResults, setHideReferencedModelResults] = useState(false);
-  const [allIssuerSelected, setAllIssuerSelected] = useState(true);
-  const [allSchemaLanguageSelected, setAllSchemaLanguageSelected] = useState(true);
+const withoutPrefix = (issuer) => issuer.replace("https://", "").replace("http://", "").replace("www.", "");
+const sorted = (values, key = (value) => value) => [...new Set(values)].sort((a, b) => key(a).localeCompare(key(b)));
+const without = (values, removed) => values.filter((value) => !removed.includes(value));
 
+/** The options of the panel, taken from the whole result so that a filter never removes the option to undo it. */
+const optionsOf = (models) => ({
+  issuers: sorted(models.map(issuerOf), withoutPrefix),
+  schemaLanguages: sorted(models.map((model) => model.schemaLanguage)),
+  referencedModels: sorted(models.flatMap((model) => model.dependsOnModel)),
+  hasReferencedModelResults: models.some((model) => model.isDependOnModelResult),
+});
+
+/** The names of the repository and the ones below it that hold models; only those have a checkbox. */
+const namesWithModels = (repository) => [
+  ...(repository.models.length > 0 ? [repository.name] : []),
+  ...repository.subsidiarySites.flatMap(namesWithModels),
+];
+
+const allNames = (repository) => [repository.name, ...repository.subsidiarySites.flatMap(allNames)];
+
+/**
+ * The filter panel. It shows the filter of the URL (ResultFilter.js) and writes every change there at once. A change
+ * replaces the history entry, so the back button leaves the search instead of undoing filters one by one.
+ */
+export function Filter({ models, repositoryTree, onClose }) {
   const { t } = useTranslation("common");
-  const {
-    control,
-    getValues,
-    register,
-    reset,
-    setValue,
-    handleSubmit,
-    watch,
-    formState: { isDirty },
-  } = useForm();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filter = readResultFilter(searchParams);
+  const options = useMemo(() => optionsOf(models), [models]);
+  // A date the user is still typing; the URL gets it once it is a valid date or empty.
+  const [unfinishedDates, setUnfinishedDates] = useState({});
 
-  const onSubmit = (data) => {
-    setFilterDefaultValues(data);
-    let filtered = models;
-    if (Array.isArray(data.modelRepository)) {
-      filtered = filtered.filter((m) => data.modelRepository.some((repo) => m.modelRepository.includes(repo)));
-    }
-    if (Array.isArray(data.issuer)) {
-      filtered = filtered.filter(
-        (m) => data.issuer.includes(m.issuer) || (m.issuer == null && data.issuer.includes("-")),
-      );
-    }
-    if (Array.isArray(data.schemaLanguage)) {
-      filtered = filtered.filter((m) => data.schemaLanguage.includes(m.schemaLanguage));
-    }
-    if (Array.isArray(data.referencedModels) && data.referencedModels.length > 0) {
-      filtered = filtered.filter((m) => m.dependsOnModel.some((m) => data.referencedModels.includes(m)));
-    }
-    if (data.publishedFrom != null) {
-      filtered = filtered.filter((m) => new Date(m.publishingDate) >= data.publishedFrom);
-    }
-    if (data.publishedTo != null) {
-      filtered = filtered.filter((m) => new Date(m.publishingDate) <= data.publishedTo);
-    }
-    if (hideReferencedModelResults) {
-      filtered = filtered.filter((m) => m.isDependOnModelResult === false);
-    }
-    setFilteredModels(filtered);
-    setPage(1);
+  // A filter change can shrink the result below the current page, so the list starts over.
+  const changeFilter = (changes) =>
+    setSearchParams(withChanges(searchParams, { ...changes, [SearchParams.Page]: null }), { replace: true });
+
+  const reset = () => {
+    setUnfinishedDates({});
+    changeFilter(noResultFilter);
   };
 
-  // Get and sort filter options
-  const getIssuerWithoutPrefix = (issuer) => issuer.replace("https://", "").replace("http://", "").replace("www.", "");
-
-  const schemaLanguageOptions = [...new Set(models.map((m) => m.schemaLanguage))].sort((a, b) => a.localeCompare(b));
-  const issuerOptions = [...new Set(models.map((m) => (m.issuer == null ? "-" : m.issuer)))].sort((a, b) =>
-    getIssuerWithoutPrefix(a).localeCompare(getIssuerWithoutPrefix(b)),
-  );
-  const currentDependsOnModelOptions = [...new Set(filteredModels.flatMap((m) => m.dependsOnModel))].sort((a, b) =>
-    a.localeCompare(b),
-  );
-
-  useEffect(() => {
-    // Set default checkboxes checked for tree
-    if (!filterDefaultValues) {
-      setChildrenCheckStatus(repositoryTree, true);
-      checkAllSchemaLanguage(true);
-      checkAllIssuer(true);
-    } else {
-      // Immediately submit filter form if filter default values were passed to component
-      reset(filterDefaultValues);
-      handleSubmit(onSubmit)();
-      setFilterApplied(true);
-    }
-    // oxlint-disable-next-line react/exhaustive-deps -- mount-only sync of filter props, #304 replaces it
-  }, []);
-
-  const updateIfAllChecked = (fieldName, optionsArray, setter) => {
-    setter(allChecked(fieldName, optionsArray));
-  };
-
-  const allChecked = (fieldName, optionsArray) =>
-    Object.entries(optionsArray).every(([k]) => getValues(fieldName + k) === true);
-
-  const allSame = (fieldName, optionsArray) => {
-    return Object.entries(optionsArray).every(([k]) => getValues(fieldName + k) === getValues(fieldName + 0));
-  };
-
-  const checkAllSchemaLanguage = (checked) => {
-    setAllSchemaLanguageSelected(checked);
-    Object.entries(schemaLanguageOptions).forEach(([k]) => {
-      setValue("schemaLanguage" + k, checked);
+  // Like a tree, a repository takes the repositories below it along.
+  const changeRepository = (repository, checked) => {
+    const names = namesWithModels(repository);
+    const othersExcluded = without(filter.excludedRepositories, names);
+    changeFilter({
+      [ResultFilterParams.ExcludedRepositories]: checked ? othersExcluded : [...othersExcluded, ...names],
     });
-    checked ? setValue("schemaLanguage", null) : setValue("schemaLanguage", []);
   };
 
-  const checkAllIssuer = (checked) => {
-    setAllIssuerSelected(checked);
-    Object.entries(issuerOptions).forEach(([k]) => {
-      setValue("issuer" + k, checked);
-    });
-    checked ? setValue("issuer", null) : setValue("issuer", []);
-  };
-
-  const resetFilter = () => {
-    reset({ keepDefaultValues: true });
-    setFilterDefaultValues(null);
-    setFilteredModels(models);
-    setFilterApplied(false);
-    setHideReferencedModelResults(false);
-    checkAllSchemaLanguage(true);
-    checkAllIssuer(true);
-    setChildrenCheckStatus(repositoryTree, true);
-  };
-
-  function getAllRepoNames(repositoryTree) {
-    return [repositoryTree.name, ...repositoryTree.subsidiarySites.flatMap((r) => getAllRepoNames(r))];
-  }
-
-  function setChildrenCheckStatus(repositoryTree, checked) {
-    const reposToCheck = getAllRepoNames(repositoryTree);
-    reposToCheck.forEach((name) => setValue("modelRepository" + name, checked));
-  }
-
-  const renderTree = (repositoryTree) => (
-    <TreeItem key={repositoryTree.name} itemId={repositoryTree.name}>
-      {repositoryTree.models.length > 0 && (
+  const renderTree = (repository) => (
+    <TreeItem key={repository.name} itemId={repository.name}>
+      {repository.models.length > 0 && (
         <FormGroup>
           <FormControlLabel
             control={
-              <Controller
-                name={"modelRepository" + repositoryTree.name}
-                control={control}
-                render={({ field }) => (
-                  <Checkbox
-                    {...field}
-                    // The additional register with the same name for all mapped checkboxes
-                    // allows to pass all values of this type as an array to the filter.
-                    {...register("modelRepository")}
-                    checked={!!watch("modelRepository" + repositoryTree.name)}
-                    onChange={(e) => {
-                      field.onChange(e.target.checked);
-                      setChildrenCheckStatus(repositoryTree, e.target.checked);
-                    }}
-                    value={repositoryTree.name}
-                  />
-                )}
+              <Checkbox
+                checked={!filter.excludedRepositories.includes(repository.name)}
+                onChange={(event) => changeRepository(repository, event.target.checked)}
               />
             }
-            label={new URL(repositoryTree.uri).hostname}
+            label={new URL(repository.uri).hostname}
           />
         </FormGroup>
       )}
-      {Array.isArray(repositoryTree.subsidiarySites)
-        ? repositoryTree.subsidiarySites.map((node) => renderTree(node))
-        : null}
+      {repository.subsidiarySites.map(renderTree)}
     </TreeItem>
+  );
+
+  // An unfinished date counts only as long as the URL keeps the date it was typed over.
+  const unfinishedDate = (param) => {
+    const unfinished = unfinishedDates[param];
+    return unfinished?.over === filter[param] ? unfinished.date : null;
+  };
+
+  const dateField = (param) => (
+    <DatePicker
+      value={unfinishedDate(param) ?? (filter[param] ? dayjs(filter[param]) : null)}
+      onChange={(date, { validationError }) => {
+        const isFinished = date === null || (validationError === null && date.isValid());
+        setUnfinishedDates((dates) => ({ ...dates, [param]: isFinished ? null : { date, over: filter[param] } }));
+        if (isFinished) {
+          changeFilter({ [param]: date?.format(DATE_FORMAT) ?? null });
+        }
+      }}
+    />
   );
 
   return (
     <Paper sx={{ padding: 3, marginTop: 2, bgcolor: "action.hover" }}>
-      <form onSubmit={handleSubmit(onSubmit)} name="search-form">
-        <Stack direction="row" sx={{ mb: 5, alignItems: "flex-start", justifyContent: "flex-start" }}>
-          <Button type="submit" onClick={() => setFilterApplied(true)} disabled={!isDirty} variant="outlined">
-            {t("apply-filter")}
+      <Stack direction="row" sx={{ mb: 5, alignItems: "flex-start", justifyContent: "flex-start" }}>
+        {hasResultFilter(searchParams) && (
+          <Button onClick={reset} variant="text">
+            {t("reset")}
           </Button>
-          {filterApplied && (
-            <Button type="reset" onClick={resetFilter} variant="text">
-              {t("reset")}
-            </Button>
-          )}
-          <Box sx={{ flexGrow: 1 }}></Box>
-          <IconButton onClick={() => setFilterPanelExpanded(false)}>
-            <CloseIcon />
-          </IconButton>
-        </Stack>
-        <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-          <Box>
-            <Typography variant="h6"> {t("model-repositories")}</Typography>
-            <SimpleTreeView sx={{ marginLeft: -2 }} expandedItems={getAllRepoNames(repositoryTree)}>
-              {renderTree(repositoryTree)}
-            </SimpleTreeView>
-          </Box>
-          <Box>
-            <Typography variant="h6">{t("issuer")}</Typography>
-            <FormGroup>
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={allIssuerSelected}
-                    indeterminate={!allSame("issuer", issuerOptions)}
-                    onChange={(e) => {
-                      checkAllIssuer(e.target.checked);
-                    }}
-                  />
-                }
-                label={t("all")}
-              />
-            </FormGroup>
-            <Box sx={{ maxHeight: 900, overflowY: "auto", overflowX: "hidden" }}>
-              {Object.entries(issuerOptions).map(([k, v]) => (
-                <FormGroup sx={{ marginLeft: 2 }} key={k}>
-                  <FormControlLabel
-                    control={
-                      <Controller
-                        name={"issuer" + k}
-                        control={control}
-                        render={({ field }) => (
-                          <Checkbox
-                            {...field}
-                            {...register("issuer")}
-                            checked={!!watch("issuer" + k)}
-                            onChange={(e) => {
-                              field.onChange(e.target.checked);
-                              updateIfAllChecked("issuer", issuerOptions, setAllIssuerSelected);
-                            }}
-                            value={v}
-                          />
-                        )}
-                      />
-                    }
-                    label={v}
-                  />
-                </FormGroup>
-              ))}
-            </Box>
-          </Box>
-          <Box>
-            {schemaLanguageOptions && schemaLanguageOptions?.length > 0 && (
-              <>
-                <Typography variant="h6"> {t("schema-language")}</Typography>
-                <FormGroup>
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={allSchemaLanguageSelected}
-                        indeterminate={!allSame("schemaLanguage", schemaLanguageOptions)}
-                        onChange={(e) => {
-                          checkAllSchemaLanguage(e.target.checked);
-                        }}
-                      />
-                    }
-                    label={t("all")}
-                  />
-                </FormGroup>
-                {Object.entries(schemaLanguageOptions).map(([k, v]) => (
-                  <FormGroup sx={{ marginLeft: 2 }} key={k}>
-                    <FormControlLabel
-                      control={
-                        <Controller
-                          name={"schemaLanguage" + k}
-                          control={control}
-                          render={({ field }) => (
-                            <Checkbox
-                              {...field}
-                              {...register("schemaLanguage")}
-                              checked={!!watch("schemaLanguage" + k)}
-                              onChange={(e) => {
-                                field.onChange(e.target.checked);
-                                updateIfAllChecked(
-                                  "schemaLanguage",
-                                  schemaLanguageOptions,
-                                  setAllSchemaLanguageSelected,
-                                );
-                              }}
-                              value={v}
-                            />
-                          )}
-                        />
-                      }
-                      label={SchemaLanguages[v]}
-                    />
-                  </FormGroup>
-                ))}
-              </>
-            )}
-          </Box>
-        </Stack>
+        )}
+        <Box sx={{ flexGrow: 1 }}></Box>
+        <IconButton onClick={onClose}>
+          <CloseIcon />
+        </IconButton>
+      </Stack>
+      <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
         <Box>
-          {models.some((m) => m.isDependOnModelResult === true) && (
-            <FormGroup>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={hideReferencedModelResults}
-                    onChange={(e) => setHideReferencedModelResults(e.target.checked)}
-                  />
-                }
-                label={t("hide-results-for-depends-on-models")}
-              />
-            </FormGroup>
-          )}
-          <Typography variant="h6" sx={{ mt: 8 }}>
-            {t("referenced-models")}
-          </Typography>
-          <Controller
-            name="referencedModels"
-            control={control}
-            defaultValue={[]}
-            render={({ field }) => (
-              <Autocomplete
-                {...field}
-                multiple
-                options={currentDependsOnModelOptions}
-                noOptionsText={t("no-depends-on-model")}
-                onChange={(e, data) => {
-                  field.onChange(data);
-                }}
-                value={field.value}
-                renderInput={(params) => (
-                  <TextField {...params} type="text" variant="standard" placeholder={t("model-name")} />
-                )}
-              />
-            )}
-          />
-          <Typography variant="h6" sx={{ mt: 8 }}>
-            {t("last-updated")}
-          </Typography>
-          <Stack direction="row" spacing={2} sx={{ alignItems: "baseline" }}>
-            <Typography>{t("from")}</Typography>
-            <Controller
-              name="publishedFrom"
-              control={control}
-              defaultValue={null}
-              render={({ field }) => <DatePicker {...field} />}
-            />
-            <Typography>{t("to")}</Typography>
-            <Controller
-              name="publishedTo"
-              control={control}
-              defaultValue={null}
-              render={({ field }) => <DatePicker {...field} />}
-            />
-          </Stack>
+          <Typography variant="h6"> {t("model-repositories")}</Typography>
+          <SimpleTreeView sx={{ marginLeft: -2 }} expandedItems={allNames(repositoryTree)}>
+            {renderTree(repositoryTree)}
+          </SimpleTreeView>
         </Box>
-      </form>
+        <Box>
+          <Typography variant="h6">{t("issuer")}</Typography>
+          <OptionGroup
+            options={options.issuers}
+            excluded={filter.excludedIssuers}
+            onChange={(excluded) => changeFilter({ [ResultFilterParams.ExcludedIssuers]: excluded })}
+            listSx={{ maxHeight: 900, overflowY: "auto", overflowX: "hidden" }}
+          />
+        </Box>
+        <Box>
+          {options.schemaLanguages.length > 0 && (
+            <>
+              <Typography variant="h6"> {t("schema-language")}</Typography>
+              <OptionGroup
+                options={options.schemaLanguages}
+                excluded={filter.excludedSchemaLanguages}
+                label={(schemaLanguage) => SchemaLanguages[schemaLanguage]}
+                onChange={(excluded) => changeFilter({ [ResultFilterParams.ExcludedSchemaLanguages]: excluded })}
+              />
+            </>
+          )}
+        </Box>
+      </Stack>
+      <Box>
+        {options.hasReferencedModelResults && (
+          <FormGroup>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={filter.hideReferencedModelResults}
+                  onChange={(event) =>
+                    changeFilter({ [ResultFilterParams.HideReferencedModelResults]: event.target.checked })
+                  }
+                />
+              }
+              label={t("hide-results-for-depends-on-models")}
+            />
+          </FormGroup>
+        )}
+        <Typography variant="h6" sx={{ mt: 8 }}>
+          {t("referenced-models")}
+        </Typography>
+        <Autocomplete
+          multiple
+          // A model name from a shared link stays shown even when this result references no such model.
+          options={sorted([...options.referencedModels, ...filter.referencedModels])}
+          noOptionsText={t("no-depends-on-model")}
+          value={filter.referencedModels}
+          onChange={(event, referencedModels) =>
+            changeFilter({ [ResultFilterParams.ReferencedModels]: referencedModels })
+          }
+          renderInput={(params) => (
+            <TextField {...params} type="text" variant="standard" placeholder={t("model-name")} />
+          )}
+        />
+        <Typography variant="h6" sx={{ mt: 8 }}>
+          {t("last-updated")}
+        </Typography>
+        <Stack direction="row" spacing={2} sx={{ alignItems: "baseline" }}>
+          <Typography>{t("from")}</Typography>
+          {dateField(ResultFilterParams.UpdatedFrom)}
+          <Typography>{t("to")}</Typography>
+          {dateField(ResultFilterParams.UpdatedTo)}
+        </Stack>
+      </Box>
     </Paper>
+  );
+}
+
+/**
+ * Checkboxes for the options of one filter, each checked unless excluded, below an "all" checkbox for all of them.
+ * onChange gets the new list of excluded options.
+ */
+function OptionGroup({ options, excluded, label = (option) => option, onChange, listSx }) {
+  const { t } = useTranslation("common");
+  const excludedCount = options.filter((option) => excluded.includes(option)).length;
+  const othersExcluded = without(excluded, options);
+  return (
+    <>
+      <FormGroup>
+        <FormControlLabel
+          control={
+            <Checkbox
+              checked={excludedCount === 0}
+              indeterminate={excludedCount > 0 && excludedCount < options.length}
+              onChange={(event) => onChange(event.target.checked ? othersExcluded : [...othersExcluded, ...options])}
+            />
+          }
+          label={t("all")}
+        />
+      </FormGroup>
+      <Box sx={listSx}>
+        {options.map((option) => (
+          <FormGroup sx={{ marginLeft: 2 }} key={option}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={!excluded.includes(option)}
+                  onChange={(event) =>
+                    onChange(event.target.checked ? without(excluded, [option]) : [...excluded, option])
+                  }
+                />
+              }
+              label={label(option)}
+            />
+          </FormGroup>
+        ))}
+      </Box>
+    </>
   );
 }
