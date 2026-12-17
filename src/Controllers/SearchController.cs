@@ -39,8 +39,8 @@ public class SearchController : ControllerBase
     /// such a model and the repositories on the way to them from the root.
     /// </returns>
     [HttpGet]
-    [SwaggerResponse(StatusCodes.Status200OK, "The INTERLIS repository tree containinig all models matching the search.", typeof(Repository), ContentTypes = new[] { "application/json" })]
-    [SwaggerResponse(StatusCodes.Status204NoContent, "No INTERLIS model matching the search query exists. No repository tree returned.", ContentTypes = new[] { "application/json" })]
+    [SwaggerResponse(StatusCodes.Status200OK, "The INTERLIS repository tree from the root, with the models that match the search and the filters. With repositoryNames, only the named repositories hold models.", typeof(Repository), ContentTypes = new[] { "application/json" })]
+    [SwaggerResponse(StatusCodes.Status204NoContent, "No INTERLIS model matches the search and the filters. No repository tree returned.", ContentTypes = new[] { "application/json" })]
     [SwaggerResponse(StatusCodes.Status400BadRequest, "The server cannot process the request due to invalid or malformed request.", typeof(ProblemDetails), ContentTypes = new[] { "application/json" })]
     public async Task<Repository?> Search(
         [FromQuery] string? query,

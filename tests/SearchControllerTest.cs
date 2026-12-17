@@ -246,6 +246,23 @@ public class SearchControllerTest
     }
 
     [TestMethod]
+    public async Task SearchFilterByUnknownRepositoryNameFindsNothing()
+    {
+        var searchResult = await controller.Search(string.Empty, new[] { "no-such-repository" });
+
+        Assert.AreEqual(null, searchResult);
+    }
+
+    [TestMethod]
+    public async Task SearchFilterByBlankRepositoryNamesKeepsAllModels()
+    {
+        var searchResult = await controller.Search(string.Empty, new[] { string.Empty });
+
+        Assert.IsNotNull(searchResult);
+        searchResult.GetAllModels().AssertCount(88);
+    }
+
+    [TestMethod]
     public async Task SearchNameFilterByIssuer()
     {
         var searchResult = await controller.Search("entUCK", null, new string[] { "Alysa_Bahringer@hotmail.com" });
@@ -413,14 +430,14 @@ public class SearchControllerTest
     [TestMethod]
     public async Task GetSearchSuggestionsWithRepositoryNameFilter()
     {
-        var repositoryNames = new[] { context.Repositories.Single(r => r.HostNameId == "valentine.net").Name };
         const string query = "a";
-        var suggestions = await controller.GetSearchSuggestions(query, repositoryNames);
-        var search = await controller.Search(query, repositoryNames);
-        Assert.IsNotNull(search);
+        var repositoryNames = new[] { context.Repositories.Single(r => r.HostNameId == "valentine.net").Name };
+        (await controller.GetSearchSuggestions(query))
+            .AssertCount(88, "Precondition: models of other repositories match the query too.");
 
-        suggestions.AssertCount(2);
-        CollectionAssert.AreEquivalent(search.GetAllModels().Select(x => x.Name).ToList(), suggestions.ToList());
+        var suggestions = await controller.GetSearchSuggestions(query, repositoryNames);
+
+        CollectionAssert.AreEquivalent(new[] { "Borders_innovate_mobile", "attitude_primary_compress_reboot" }, suggestions.ToArray());
     }
 
     [TestMethod]
