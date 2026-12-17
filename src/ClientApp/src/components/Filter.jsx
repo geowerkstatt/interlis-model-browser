@@ -51,6 +51,9 @@ const namesWithModels = (repository) => [
 
 const allNames = (repository) => [repository.name, ...repository.subsidiarySites.flatMap(allNames)];
 
+/** The label of a repository in the panel; its ilisite name often differs, so the panel sorts by this instead. */
+const hostnameOf = (repository) => new URL(repository.uri).hostname;
+
 /**
  * The filter panel. It shows the filter of the URL (ResultFilter.js) and writes every change there at once. A change
  * replaces the history entry, so the back button leaves the search instead of undoing filters one by one.
@@ -92,11 +95,11 @@ export function Filter({ models, repositoryTree, onClose }) {
                 onChange={(event) => changeRepository(repository, event.target.checked)}
               />
             }
-            label={new URL(repository.uri).hostname}
+            label={hostnameOf(repository)}
           />
         </FormGroup>
       )}
-      {repository.subsidiarySites.map(renderTree)}
+      {sorted(repository.subsidiarySites, hostnameOf).map(renderTree)}
     </TreeItem>
   );
 

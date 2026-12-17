@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import { modelLinks, openFilter, resultCount, searchFor } from "./support/ui.js";
 
@@ -36,6 +37,22 @@ test("offers the schema languages, issuers and repositories of the results, all 
     await expect(checkbox(page, option)).toBeChecked();
   }
   await expect(checkbox(page, "INTERLIS 2.2")).toHaveCount(0);
+});
+
+test("lists sibling repositories alphabetically by the host name it shows (#246)", async ({ page }) => {
+  // The ilisite names sort the other way round: "geo.admin.ch" before "so.ch".
+  const [geoAdmin] = searchResult.subsidiarySites;
+  const [solothurn] = geoAdmin.subsidiarySites;
+  const siblings = { ...searchResult, subsidiarySites: [{ ...geoAdmin, subsidiarySites: [] }, solothurn] };
+  await mockApi(page, { search: () => ({ json: siblings }) });
+  await page.goto("/?query=Wasser");
+  await openFilter(page);
+
+  const repositories = page.getByRole("tree").getByRole("checkbox");
+  await expect(repositories).toHaveCount(3);
+  await expect(repositories.nth(0)).toHaveAccessibleName("models.interlis.ch");
+  await expect(repositories.nth(1)).toHaveAccessibleName("geo.so.ch");
+  await expect(repositories.nth(2)).toHaveAccessibleName("models.geo.admin.ch");
 });
 
 test("applies a filter as soon as it changes and puts it into the URL", async ({ page }) => {
