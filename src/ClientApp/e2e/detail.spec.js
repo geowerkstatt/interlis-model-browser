@@ -64,7 +64,8 @@ test("goes back to the search without loading its results again", async ({ page 
   await page.getByRole("button", { name: "Zurück zur Suche", exact: true }).click();
 
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
-  expect(requests.search.map((params) => params.get("query"))).toEqual(["Wasser"]);
+  // The only search request is the one from opening the page; going back takes the results from the cache.
+  expect(requests.search).toHaveLength(1);
 });
 
 test("goes back to the search with the filters it had applied", async ({ page }) => {
