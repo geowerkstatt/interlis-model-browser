@@ -1,4 +1,5 @@
-﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ModelRepoBrowser;
 
@@ -11,7 +12,7 @@ public sealed class Initialize
         await ContextFactory.StartDatabaseAsync(testContext.CancellationToken);
 
         await using var context = ContextFactory.CreateContext();
-        await context.Database.EnsureCreatedAsync(testContext.CancellationToken);
+        await context.UpdateSchemaAsync(NullLogger.Instance, testContext.CancellationToken);
         context.SeedData();
     }
 

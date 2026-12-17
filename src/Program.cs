@@ -85,7 +85,7 @@ app.MapFallbackToFile("index.html");
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<RepoBrowserContext>();
-    context.Database.EnsureCreated();
+    await context.UpdateSchemaAsync(loggerFactory.CreateLogger(typeof(DatabaseSchemaExtensions)), CancellationToken.None).ConfigureAwait(false);
 }
 
 app.Run();
