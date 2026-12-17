@@ -32,8 +32,7 @@ test("sends the filters of an embedded link with every search and hides the filt
 });
 
 test("lists only the models of the repositories named in an embedded link", async ({ page }) => {
-  // The app filters the returned tree by repository itself (Utils.filterRepoTree). When #304 moves this
-  // filter into the backend, the stub has to apply it instead.
+  // The backend filters by repository; the stub applies the same filter (mockApi.js).
   await mockApi(page);
 
   await page.goto("/?query=Wasser&repositoryNames=geo.admin.ch");

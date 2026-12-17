@@ -26,7 +26,7 @@ public class SearchController : ControllerBase
     /// <paramref name="repositoryNames"/>, <paramref name="issuers"/>, <paramref name="schemaLanguages"/>, <paramref name="dependsOnModels"/>, <paramref name="publishedFrom"/>, <paramref name="publishedTo"/>.
     /// </summary>
     /// <param name="query" example="kgdm">The query string to search for.</param>
-    /// <param name="repositoryNames" example='["models.geo.admin.ch", "models.geo.bl.ch"]'>The names of the repositories in which to search.</param>
+    /// <param name="repositoryNames" example='["models.geo.admin.ch", "models.geo.bl.ch"]'>The names of the repositories in which to search. Only the models of these repositories are returned, not those of their parent or subsidiary repositories.</param>
     /// <param name="issuers" example='["http://www.interlis.ch/models","http://www.geo.admin.ch", "http://models.geo.bl.ch/AfW"]'>The issuers to filter the found models by.</param>
     /// <param name="schemaLanguages" example='["ili1","ili2_2","ili2_3" "ili2_4"]'>The schemaLanguages to filter the found models by.</param>
     /// <param name="dependsOnModels" example='["CHAdminCodes_V1", "GeometryCHLV95_V1"]'>The dependsOnModels list to filter the found models by.</param>
@@ -34,8 +34,9 @@ public class SearchController : ControllerBase
     /// <param name="publishedTo">The search result contains only models that were published before this date.</param>
     /// <returns>
     /// The root of the <see cref="Repository"/> tree or <c>null</c> if no <see cref="Model"/>
-    /// matched the <paramref name="query"/>. The Repositories contain only <see cref="Model"/>s
-    /// that matched the <paramref name="query"/>.
+    /// matched the <paramref name="query"/> and the filters. The Repositories contain only <see cref="Model"/>s
+    /// that matched the <paramref name="query"/> and the filters; the tree keeps only the repositories that contain
+    /// such a model and the repositories on the way to them from the root.
     /// </returns>
     [HttpGet]
     [SwaggerResponse(StatusCodes.Status200OK, "The INTERLIS repository tree containinig all models matching the search.", typeof(Repository), ContentTypes = new[] { "application/json" })]
@@ -92,7 +93,7 @@ public class SearchController : ControllerBase
             repository.SubsidiarySites = repository.SubsidiarySites.Select(c => repositories[c.HostNameId]).ToHashSet();
         }
 
-        repositories = FilterRepositories(repositoryNames, repositories);
+        RemoveModelsOutside(repositoryNames, repositories.Values);
 
         var root = repositories.Values.SingleOrDefault(r => r.ParentSites.Count == 0);
         if (root != null && PruneEmptyRepositories(root))
@@ -105,36 +106,28 @@ public class SearchController : ControllerBase
         }
     }
 
-    private Dictionary<string, Repository> FilterRepositories(string[]? repositoryNames, Dictionary<string, Repository> repositories)
+    /// <summary>
+    /// Empties the models of every repository whose name is not one of the <paramref name="repositoryNames"/>,
+    /// parent and subsidiary repositories of a named one included. Without names all models stay.
+    /// </summary>
+    private static void RemoveModelsOutside(string[]? repositoryNames, IEnumerable<Repository> repositories)
     {
-        if (repositoryNames != null && !repositoryNames.All(string.IsNullOrEmpty))
+        if (repositoryNames is null || repositoryNames.All(string.IsNullOrEmpty))
         {
-            // Filter repos by repositoryNames and include parents.
-            repositories = repositories.Values.Where(r => repositoryNames == null || repositoryNames.Contains(r.Name) || HasMatchingChild(r, repositoryNames)).ToDictionary(r => r.HostNameId);
-
-            // Empty subsidiarySites of repos which do not match repo name.
-            repositories = repositories.Values.ToList().Select(r =>
-            {
-                if (!repositoryNames.Contains(r.Name))
-                {
-                    r.SubsidiarySites
-                    .Where(s => !repositories.Any(f => f.Value.Name == s.Name))
-                    .ToList()
-                    .ForEach(s => r.SubsidiarySites.Remove(s));
-                }
-
-                return r;
-            }).ToDictionary(r => r.HostNameId);
+            return;
         }
 
-        return repositories;
+        foreach (var repository in repositories.Where(r => !repositoryNames.Contains(r.Name)))
+        {
+            repository.Models.Clear();
+        }
     }
 
     /// <summary>
     /// Get search query suggestions based on <paramref name="query"/>.
     /// </summary>
     /// <param name="query" example="kgdm">The query string to search for.</param>
-    /// <param name="repositoryNames" example='["models.geo.admin.ch", "models.geo.bl.ch"]'>The names of the repositories in which to search.</param>
+    /// <param name="repositoryNames" example='["models.geo.admin.ch", "models.geo.bl.ch"]'>The names of the repositories in which to search. Only the models of these repositories are suggested, not those of their parent or subsidiary repositories.</param>
     /// <param name="issuers" example='["http://www.interlis.ch/models","http://www.geo.admin.ch", "http://models.geo.bl.ch/AfW"]'>The issuers to filter the found models by.</param>
     /// <param name="schemaLanguages" example='["ili1","ili2_2","ili2_3" "ili2_4"]'>The schemaLanguages to filter the found models by.</param>
     /// <param name="dependsOnModels" example='["CHAdminCodes_V1", "GeometryCHLV95_V1"]'>The dependsOnModels list to filter the found models by.</param>
@@ -157,25 +150,13 @@ public class SearchController : ControllerBase
         }
 
         var repositories = await SearchRepositories(trimmedQuery, issuers, schemaLanguages, dependsOnModels).ConfigureAwait(false);
-        repositories = FilterRepositories(repositoryNames, repositories);
+        RemoveModelsOutside(repositoryNames, repositories.Values);
 
         return repositories
             .Values
             .SelectMany(r => r.Models)
             .Select(m => m.Name)
             .ToList();
-    }
-
-    private bool HasMatchingChild(Repository repo, string[] repositoryNames)
-    {
-        if (repositoryNames.Contains(repo.Name))
-        {
-            return true;
-        }
-        else
-        {
-            return repo.SubsidiarySites.Any(s => HasMatchingChild(s, repositoryNames));
-        }
     }
 
     private Task<Dictionary<string, Repository>> SearchRepositories(string query, string[]? issuers = null, string[]? schemaLanguages = null, string[]? dependsOnModels = null, DateOnly? publishedFrom = null, DateOnly? publishedTo = null)

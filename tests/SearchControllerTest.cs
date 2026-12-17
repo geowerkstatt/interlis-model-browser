@@ -215,6 +215,37 @@ public class SearchControllerTest
     }
 
     [TestMethod]
+    public async Task SearchFilterByRepositoryNameOmitsModelsOfParentAndSubsidiaryRepositories()
+    {
+        const string parentHostNameId = "delores.com";
+        const string filteredHostNameId = "valentine.net";
+        var repositoryName = context.Repositories.Single(r => r.HostNameId == filteredHostNameId).Name;
+        context.Models
+            .Where(m => m.ModelRepository.HostNameId == parentHostNameId && !m.File.StartsWith("obsolete"))
+            .ToList()
+            .AssertCount(7, "Precondition: the parent repository has models.");
+        context.Models
+            .Where(m => m.ModelRepository.ParentSites.Any(p => p.HostNameId == filteredHostNameId) && !m.File.StartsWith("obsolete"))
+            .ToList()
+            .AssertCount(44, "Precondition: the subsidiary repositories have models.");
+        var expectedModelIds = context.Models
+            .Where(m => m.ModelRepository.HostNameId == filteredHostNameId && !m.File.StartsWith("obsolete"))
+            .Select(m => m.Id)
+            .ToList()
+            .AssertCount(2, "Precondition: the filtered repository has models.");
+
+        var searchResult = await controller.Search(string.Empty, new[] { repositoryName });
+
+        Assert.IsNotNull(searchResult);
+        Assert.AreEqual(parentHostNameId, searchResult.HostNameId);
+        Assert.AreEqual(0, searchResult.Models.Count);
+        searchResult.SubsidiarySites
+            .AssertCount(1)
+            .AssertSingleItem(filteredHostNameId, 2, subsidiarySites => subsidiarySites.AssertCount(0));
+        CollectionAssert.AreEquivalent(expectedModelIds.ToList(), searchResult.GetAllModels().Select(m => m.Id).ToList());
+    }
+
+    [TestMethod]
     public async Task SearchNameFilterByIssuer()
     {
         var searchResult = await controller.Search("entUCK", null, new string[] { "Alysa_Bahringer@hotmail.com" });
@@ -377,6 +408,19 @@ public class SearchControllerTest
             "bandwidth_Refined Fresh Shoes",
             },
             suggestions.ToArray());
+    }
+
+    [TestMethod]
+    public async Task GetSearchSuggestionsWithRepositoryNameFilter()
+    {
+        var repositoryNames = new[] { context.Repositories.Single(r => r.HostNameId == "valentine.net").Name };
+        const string query = "a";
+        var suggestions = await controller.GetSearchSuggestions(query, repositoryNames);
+        var search = await controller.Search(query, repositoryNames);
+        Assert.IsNotNull(search);
+
+        suggestions.AssertCount(2);
+        CollectionAssert.AreEquivalent(search.GetAllModels().Select(x => x.Name).ToList(), suggestions.ToList());
     }
 
     [TestMethod]
