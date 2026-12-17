@@ -69,13 +69,13 @@ export function useLoadSearchResults() {
  * once the user pauses typing and the term has at least three characters.
  */
 export function useSuggestions(term, filters) {
-  const settledTerm = useValueAfterPause(term, SUGGESTION_TYPING_PAUSE_MS) ?? "";
+  const debouncedTerm = useDebouncedValue(term, SUGGESTION_TYPING_PAUSE_MS) ?? "";
   const isLongEnough = term.length >= SUGGESTION_MIN_LENGTH;
   const normalizedFilters = normalizeFilters(filters);
   const { data } = useQuery({
-    queryKey: ["suggestions", settledTerm, normalizedFilters],
-    queryFn: ({ signal }) => fetchSuggestions(settledTerm, normalizedFilters, signal),
-    enabled: isLongEnough && settledTerm.length >= SUGGESTION_MIN_LENGTH,
+    queryKey: ["suggestions", debouncedTerm, normalizedFilters],
+    queryFn: ({ signal }) => fetchSuggestions(debouncedTerm, normalizedFilters, signal),
+    enabled: isLongEnough && debouncedTerm.length >= SUGGESTION_MIN_LENGTH,
     placeholderData: keepPreviousData,
     // By the time a retry answered, the user has typed on.
     retry: false,
@@ -171,14 +171,15 @@ async function fetchOk(url, signal) {
 const isTransient = (error) => error instanceof TypeError || (error instanceof HttpError && error.status >= 500);
 
 /**
- * Returns the value once it has stopped changing for `delayMs`, and undefined until then. The initial value waits
- * as well, so a prefilled field does not count as a pause.
+ * Returns the value once it has stopped changing for `delayMs`, and undefined until then. Unlike the debounce hooks
+ * of libraries such as use-debounce, the initial value waits as well, so a field prefilled from a shared link does
+ * not count as a pause and sends no request on load.
  */
-function useValueAfterPause(value, delayMs) {
-  const [settledValue, setSettledValue] = useState();
+function useDebouncedValue(value, delayMs) {
+  const [debouncedValue, setDebouncedValue] = useState();
   useEffect(() => {
-    const timeout = setTimeout(() => setSettledValue(value), delayMs);
+    const timeout = setTimeout(() => setDebouncedValue(value), delayMs);
     return () => clearTimeout(timeout);
   }, [value, delayMs]);
-  return settledValue;
+  return debouncedValue;
 }
