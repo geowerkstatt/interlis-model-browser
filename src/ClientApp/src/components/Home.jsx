@@ -51,8 +51,9 @@ export function Home() {
 
   const { t } = useTranslation("common");
 
-  // A failed search shows zero models, as a search without matches does.
-  const models = searchResults.isError ? noModels : (searchResults.data?.models ?? null);
+  // A failed search shows zero models, as a search without matches does. When only refreshing cached results
+  // failed, the query keeps them, and they stay on screen.
+  const models = searchResults.data?.models ?? (searchResults.isError ? noModels : null);
 
   function search(searchString) {
     setFilterDefaultValues(null);
@@ -61,9 +62,10 @@ export function Home() {
     setSearchParams(searchParams);
     setSearchUrl(getSearchUrl(filters, searchString));
     setSearchTerm(searchString);
-    // Results come from the cache once loaded, but a failed search asks the backend again.
-    if (searchString === searchTerm && searchResults.isError) {
-      searchResults.refetch();
+    // Searching the same term again leaves the query key as it is, so TanStack Query has no reason of its own to load
+    // it again. A failed or outdated search is loaded anew; one Enter submits twice, so the second call joins the first.
+    if (searchString === searchTerm && searchResults.isStale) {
+      searchResults.refetch({ cancelRefetch: false });
     }
   }
 

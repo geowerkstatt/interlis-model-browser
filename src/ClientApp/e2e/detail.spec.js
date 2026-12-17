@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { wasserFileContent } from "./fixtures/modelDetails.js";
-import { md5Of } from "./fixtures/searchResult.js";
+import { md5Of, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import { applyFilter, openFilter, resultCount } from "./support/ui.js";
 
@@ -66,6 +66,25 @@ test("goes back to the search without loading its results again", async ({ page 
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
   // The only search request is the one from opening the page; going back takes the results from the cache.
   expect(requests.search).toHaveLength(1);
+});
+
+test("keeps the results of the search when refreshing them after an hour fails", async ({ page }) => {
+  await page.clock.install();
+  let searchFails = false;
+  const requests = await mockApi(page, { search: () => (searchFails ? { status: 500 } : { json: searchResult }) });
+  await page.goto("/?query=Wasser");
+  await page.getByRole("link", { name: "Wasser", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Wasser", exact: true })).toBeVisible();
+  searchFails = true;
+  await page.clock.fastForward("01:01:00");
+
+  await page.getByRole("button", { name: "Zurück zur Suche", exact: true }).click();
+
+  // Opening the page, then the refresh and its one retry, which both fail.
+  await expect.poll(() => requests.search.length).toBe(3);
+  // Nothing visible changes when the app handles the failure correctly, so give it time to do it wrong.
+  await page.waitForTimeout(500);
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
 });
 
 test("goes back to the search with the filters it had applied", async ({ page }) => {

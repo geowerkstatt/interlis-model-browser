@@ -172,8 +172,9 @@ const isTransient = (error) => error instanceof TypeError || (error instanceof H
 
 /**
  * Returns the value once it has stopped changing for `delayMs`, and undefined until then. Unlike the debounce hooks
- * of libraries such as use-debounce, the initial value waits as well, so a field prefilled from a shared link does
- * not count as a pause and sends no request on load.
+ * of libraries such as use-debounce, the initial value waits as well instead of counting at once, so a value that
+ * changes right after mount sends no request: the Autocomplete clears the prefilled search field of a shared link.
+ * A prefilled value that stays counts after the delay like any other.
  */
 function useDebouncedValue(value, delayMs) {
   const [debouncedValue, setDebouncedValue] = useState();

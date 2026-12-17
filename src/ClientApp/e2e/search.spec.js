@@ -66,6 +66,19 @@ test("puts the query into the URL and searches again after a reload", async ({ p
   expect(requests.search.at(-1).get("query")).toBe("Wasser");
 });
 
+test("loads the results anew when the same search is made again after an hour", async ({ page }) => {
+  await page.clock.install();
+  const requests = await mockApi(page);
+  await page.goto("/");
+  await searchFor(page, "Wasser");
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+  await page.clock.fastForward("01:01:00");
+
+  await searchInput(page).press("Enter");
+
+  await expect.poll(() => requests.search.length).toBe(2);
+});
+
 test("runs the search of a shared link", async ({ page }) => {
   const requests = await mockApi(page);
 
