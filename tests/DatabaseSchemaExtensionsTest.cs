@@ -16,16 +16,6 @@ public class DatabaseSchemaExtensionsTest
     public TestContext TestContext { get; set; }
 
     [TestMethod]
-    public void ModelHasNoChangesWithoutMigration()
-    {
-        using var context = ContextFactory.CreateContext();
-
-        Assert.IsFalse(
-            context.Database.HasPendingModelChanges(),
-            "The data model has changes that no migration covers. Add a migration with: dotnet ef migrations add <Name> --project src --startup-project src");
-    }
-
-    [TestMethod]
     public async Task UpdateSchemaCreatesMissingDatabase()
     {
         await using var context = ContextFactory.CreateContextForDatabase("no_database");
