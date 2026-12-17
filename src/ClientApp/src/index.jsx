@@ -11,6 +11,11 @@ import impressum_de from "./translations/de/impressum.json";
 import impressum_fr from "./translations/fr/impressum.json";
 import impressum_it from "./translations/it/impressum.json";
 
+// Registered before init, which already emits languageChanged. Until then index.html declares the fallback "de".
+i18next.on("languageChanged", () => {
+  document.documentElement.lang = i18next.resolvedLanguage;
+});
+
 i18next.use(LanguageDetector).init({
   fallbackLng: "de",
   resources: {
