@@ -7,7 +7,7 @@ import ClearIcon from "@mui/icons-material/Clear";
 import { Results } from "./Results";
 import { readFilters } from "./FilterValues";
 import { SearchParams, startSearch } from "./SearchParams";
-import { useSearchResults, useSuggestions } from "../queries";
+import { useLoadSearchResults, useSearchResults, useSuggestions } from "../queries";
 
 const noModels = [];
 
@@ -21,6 +21,7 @@ export function Home() {
   const filters = readFilters(searchParams);
   const inputText = typedText ?? query ?? "";
   const searchResults = useSearchResults(query, filters);
+  const loadSearchResults = useLoadSearchResults();
   // Only typed text asks for suggestions, not the term of a search already made.
   const searchOptions = useSuggestions(typedText ?? "", filters);
 
@@ -40,9 +41,10 @@ export function Home() {
   function search(term) {
     navigateToSearch(term);
     // Searching the same term again leaves the query key as it is, so TanStack Query has no reason of its own to load
-    // it again. A failed or outdated search is loaded anew; a second submit while it loads joins the same request.
-    if (term === query && searchResults.isStale) {
-      searchResults.refetch({ cancelRefetch: false });
+    // it again. loadSearchResults loads a failed or outdated search anew, judged at this moment rather than at the
+    // last render, and joins a request still running. The result list shows its outcome, a failure included.
+    if (term === query) {
+      loadSearchResults(term, filters).catch(() => {});
     }
   }
 
