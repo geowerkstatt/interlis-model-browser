@@ -17,7 +17,6 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // Vite alone is enough: every API call is stubbed with page.route, so no backend runs.
-  // `npm start` is not used because its prestart exports ASP.NET Core dev certificates that Vite does not need.
   webServer: {
     command: `npx vite --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
