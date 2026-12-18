@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## v1.0.205 - 2026-12-18
+
 ### Added
 
 - The notes of every GitHub release list the changes since the previous release, taken from this changelog.
