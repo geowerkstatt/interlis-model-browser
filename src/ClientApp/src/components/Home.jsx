@@ -1,19 +1,28 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Autocomplete, Box, Button, CircularProgress, IconButton, TextField, Tooltip, Stack } from "@mui/material";
-import { useTranslation } from "react-i18next";
-import SearchIcon from "@mui/icons-material/Search";
-import ClearIcon from "@mui/icons-material/Clear";
+import { Box, CircularProgress } from "@mui/material";
 import { Results } from "./Results";
+import { SearchField } from "./SearchField";
+import { SurveyGrid } from "./SurveyGrid";
+import { HomeIntro } from "./HomeIntro";
+import { ExampleSearches } from "./ExampleSearches";
 import { readFilters } from "./FilterValues";
 import { SearchParams, startSearch } from "./SearchParams";
 import { useLoadSearchResults, useSearchResults, useSuggestions } from "../queries";
 
 const noModels = [];
 
+// Without a search the page is the home page: the field sits in the middle under the intro, 800 px wide. With a search
+// it moves to the top and takes the full width above the results. The home content sits 36 px above the middle of the
+// page, as designed, and keeps at least 32 px from the app bar on short windows.
+const homeLayout = { justifyContent: "center", alignItems: "center", pt: 8, pb: 26 };
+const homeFieldLayout = { width: "100%", maxWidth: 800, mt: 10, mb: 5 };
+const resultsFieldLayout = { width: "100%", mt: 8, mb: 6 };
+
 export function Home() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get(SearchParams.Query);
+  const isHome = query === null;
   // Text typed but not yet searched for, together with the search term it was typed over. Once the URL brings
   // another search, for example with the back button, the field shows that search's term instead.
   const [typed, setTyped] = useState({ text: null, over: query });
@@ -24,8 +33,7 @@ export function Home() {
   const loadSearchResults = useLoadSearchResults();
   // Only typed text asks for suggestions, not the term of a search already made.
   const searchOptions = useSuggestions(typedText ?? "", filters);
-
-  const { t } = useTranslation("common");
+  const searchField = useRef(null);
 
   // A failed search shows zero models, as a search without matches does. When only refreshing cached results
   // failed, the query keeps them, and they stay on screen.
@@ -48,81 +56,29 @@ export function Home() {
     }
   }
 
-  const onSubmit = (event) => {
-    event.preventDefault();
-    search(inputText);
-  };
+  // The examples disappear with the home page, so the focus moves on to the field rather than getting lost.
+  function searchExample(example) {
+    search(example);
+    searchField.current?.focus();
+  }
 
-  const clear = () => navigateToSearch(null);
-
+  // The children keep their places whether the home page shows or not, so React keeps the same search field.
   return (
-    <Box name="home">
-      <form onSubmit={onSubmit} name="search-form">
-        <Stack direction="row" sx={{ mt: 40, justifyContent: "space-between", alignItems: "stretch" }}>
-          <Autocomplete
-            freeSolo
-            inputValue={inputText}
-            value={null}
-            onChange={(event, option, reason) => {
-              // Enter on typed text submits the form, which searches.
-              if (reason === "selectOption") {
-                search(option);
-              }
-            }}
-            onInputChange={(event, newInputValue, reason) => {
-              if (reason === "input") {
-                setTyped({ text: newInputValue, over: query });
-              }
-            }}
-            options={searchOptions}
-            fullWidth
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                margin="normal"
-                fullWidth
-                label={t("search-instructions")}
-                variant="outlined"
-                slotProps={{
-                  ...params.slotProps,
-                  input: {
-                    ...params.slotProps.input,
-                    style: {
-                      padding: 10,
-                    },
-                    startAdornment: <SearchIcon color="disabled" />,
-                    endAdornment: (
-                      <Tooltip title={t("reset-search")}>
-                        <IconButton
-                          sx={{ visibility: inputText !== "" || models?.length > 0 ? "visible" : "hidden" }}
-                          onClick={clear}
-                        >
-                          <ClearIcon />
-                        </IconButton>
-                      </Tooltip>
-                    ),
-                  },
-                }}
-              />
-            )}
-          />
-          <Button
-            sx={{
-              marginLeft: "-5px",
-              marginBottom: "8px",
-              marginTop: "16px",
-              borderTopLeftRadius: 0,
-              borderBottomLeftRadius: 0,
-            }}
-            type="submit"
-            variant="contained"
-            aria-label="search"
-            color="primary"
-          >
-            {t("search")}
-          </Button>
-        </Stack>
-      </form>
+    <Box name="home" sx={{ flexGrow: 1, display: "flex", flexDirection: "column", ...(isHome && homeLayout) }}>
+      {isHome && <SurveyGrid />}
+      {isHome && <HomeIntro />}
+      <SearchField
+        ref={searchField}
+        text={inputText}
+        suggestions={searchOptions}
+        // Every search can be reset, also one that failed or found nothing; on the home page only typed text.
+        showReset={!isHome || inputText !== ""}
+        onTextChange={(text) => setTyped({ text, over: query })}
+        onSearch={search}
+        onReset={() => navigateToSearch(null)}
+        sx={isHome ? homeFieldLayout : resultsFieldLayout}
+      />
+      {isHome && <ExampleSearches onSearch={searchExample} />}
       {searchResults.isLoading && (
         <Box sx={{ mt: 20 }}>
           <CircularProgress />

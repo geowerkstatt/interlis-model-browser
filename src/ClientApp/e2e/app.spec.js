@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mockApi.js";
+import { searchButton } from "./support/ui.js";
 
 test("shows the application version without the commit it was built from", async ({ page }) => {
   const commit = "c0f82fb87c5138388472f631301d40919df36d38";
@@ -26,13 +27,13 @@ for (const width of [320, 400]) {
   });
 }
 
-const searchButtonTexts = [
-  { locale: "de", text: "Suchen" },
-  { locale: "fr", text: "Recherche" },
-  { locale: "it", text: "Cerca" },
+const uiTexts = [
+  { locale: "de", search: "Suchen", title: "INTERLIS-Modelle finden" },
+  { locale: "fr", search: "Recherche", title: "Trouver des modèles INTERLIS" },
+  { locale: "it", search: "Cerca", title: "Trovare modelli INTERLIS" },
 ];
 
-for (const { locale, text } of searchButtonTexts) {
+for (const { locale, search, title } of uiTexts) {
   test.describe(`with the browser language "${locale}"`, () => {
     test.use({ locale });
 
@@ -41,8 +42,8 @@ for (const { locale, text } of searchButtonTexts) {
 
       await page.goto("/");
 
-      // The button's accessible name is its untranslated aria-label "search"; its visible text is translated.
-      await expect(page.getByRole("button", { name: "search" })).toHaveText(text);
+      await expect(searchButton(page)).toHaveAccessibleName(search);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
     });
   });
@@ -56,7 +57,7 @@ test.describe('with the unsupported browser language "en"', () => {
 
     await page.goto("/");
 
-    await expect(page.getByRole("button", { name: "search" })).toHaveText("Suchen");
+    await expect(searchButton(page)).toHaveAccessibleName("Suchen");
     await expect(page.locator("html")).toHaveAttribute("lang", "de");
   });
 });
@@ -70,7 +71,7 @@ test.describe('with the Swiss browser language "fr-CH"', () => {
 
     await page.goto("/");
 
-    await expect(page.getByRole("button", { name: "search" })).toHaveText("Recherche");
+    await expect(searchButton(page)).toHaveAccessibleName("Recherche");
   });
 });
 
@@ -81,7 +82,7 @@ test("switches the UI language with the language menu", async ({ page }) => {
   await page.getByRole("combobox").filter({ hasText: "DE" }).click();
   await page.getByRole("option", { name: "FR" }).click();
 
-  await expect(page.getByRole("button", { name: "search" })).toHaveText("Recherche");
+  await expect(searchButton(page)).toHaveAccessibleName("Recherche");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 });
 
