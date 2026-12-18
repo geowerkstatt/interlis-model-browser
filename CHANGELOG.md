@@ -36,3 +36,4 @@ All notable changes to this project are documented in this file. The format is b
 - Hiding the results found through referenced models works on its own, without changing another filter.
 - The "last updated" filter includes the models updated on its last day.
 - The copy buttons of the embed dialog copy the tag as shown; the embed tag had a double slash in its address. Both tags have a space before `width`, and their fields are read-only and named for screen readers.
+- Corrected wording, grammar and capitalization of the French, Italian and German interface texts. The French interface now calls the Impressum "Mentions légales" and the schema language "Langage du schéma".

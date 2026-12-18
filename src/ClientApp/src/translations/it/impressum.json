@@ -5,14 +5,14 @@
   "disclaimer": "Disclaimer",
   "disclaimer-text": "L'autore non si assume alcuna responsabilità per la correttezza, accuratezza, tempestività, affidabilità e completezza delle informazioni. Sono escluse le pretese di responsabilità nei confronti dell'autore per danni materiali o immateriali derivanti dall'accesso, dall'uso o dal mancato utilizzo delle informazioni pubblicate, dall'uso improprio del collegamento o da difetti tecnici. Tutte le offerte non sono vincolanti. L'autore si riserva espressamente il diritto di modificare, integrare o eliminare parti delle pagine o l'intera offerta senza preavviso o di interrompere temporaneamente o definitivamente la pubblicazione.",
   "disclaimer-for-links": "Disclaimer per i collegamenti",
-  "disclaimer-for-links-text": "Riferimenti e collegamenti a siti Web di terzi esulano dalla nostra area di responsabilità. Ha respinto ogni responsabilità per tali siti web. L'accesso e l'utilizzo di tali siti Web è a rischio e pericolo dell'utente.",
+  "disclaimer-for-links-text": "Riferimenti e collegamenti a siti Web di terzi esulano dalla nostra area di responsabilità. Si declina ogni responsabilità per tali siti web. L'accesso e l'utilizzo di tali siti Web è a rischio e pericolo dell'utente.",
   "copyrights": "Copyright",
   "copyrights-text": "Il copyright e tutti gli altri diritti su contenuti, immagini, foto o altri file su questo sito Web appartengono esclusivamente a [NOME] o ai titolari dei diritti specificatamente nominati. L'autorizzazione scritta del titolare del copyright deve essere ottenuta in anticipo per la riproduzione di qualsiasi elemento.",
-  "source": "Origine",
-  "close": "Chiudere",
+  "source": "Fonte",
+  "close": "Chiudi",
   "sponsoring": "Sponsorizzazione",
   "project-team": "Team di progetto",
   "realisation": "Realizzazione",
-  "technical-notices": "Consiglio tecnico",
-  "technical-notices-text": "Gli archivi del modello vengono letti periodicamente in base alle informazioni in ilisite.xml e indicizzati per la ricerca in PostgreSQL.Questo processo attualmente viene eseguito di notte. Se un archivio non può essere raggiunto, non sarà incluso nel processo di aggiornamento corrente. Eccezione: se durante il processo di aggiornamento non è possibile raggiungere un archivio contenente archivi sussidiari, tutti gli archivi non vengono aggiornati. A causa di criteri tra domini restrittivi, l'anteprima del modello non può essere garantita per tutti gli archivi. In questi casi, è necessario utilizzare il collegamento corrispondente al file del modello."
+  "technical-notices": "Note tecniche",
+  "technical-notices-text": "Gli archivi del modello vengono letti periodicamente in base alle informazioni in ilisite.xml e indicizzati per la ricerca in PostgreSQL.Questo processo attualmente viene eseguito di notte. Se un archivio non può essere raggiunto, non sarà incluso nel processo di aggiornamento corrente. Eccezione: se durante il processo di aggiornamento non è possibile raggiungere un archivio contenente archivi sussidiari, nessun archivio viene aggiornato. A causa di criteri tra domini restrittivi, l'anteprima del modello non può essere garantita per tutti gli archivi. In questi casi, è necessario utilizzare il collegamento corrispondente al file del modello."
 }
