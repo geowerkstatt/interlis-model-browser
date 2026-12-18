@@ -6,11 +6,12 @@ import { useTranslation } from "react-i18next";
 const examples = ["Bodenbedeckung", "GeometryCHLV95_V2", "NappesSouterraines", "Piani_trasporti_v1_0"];
 
 /** Example searches under the search field on the home page; a click searches for the example. */
-export function ExampleSearches({ onSearch }) {
+export function ExampleSearches({ onSearch, ref }) {
   const { t } = useTranslation("common");
   const labelId = useId();
   return (
     <Stack
+      ref={ref}
       role="group"
       aria-labelledby={labelId}
       direction="row"

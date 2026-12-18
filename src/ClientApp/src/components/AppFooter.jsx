@@ -9,12 +9,13 @@ import { useVersion } from "../queries";
 const withoutBuildMetadata = (version) => version.split("+")[0];
 
 /** The bar at the bottom of every page with the version of the running application. */
-export function AppFooter() {
+export function AppFooter({ ref }) {
   const { data: version } = useVersion();
   const { t } = useTranslation("common");
 
   return (
     <Box
+      ref={ref}
       component="footer"
       sx={{
         display: "flex",

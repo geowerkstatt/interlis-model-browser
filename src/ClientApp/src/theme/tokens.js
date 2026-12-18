@@ -99,7 +99,7 @@ export const type = {
   code: { family: "mono", weight: 400, size: 13, lineHeight: 22, letterSpacing: 0 },
 };
 
-/** Transitions of the move from the home page to the results; durations and delays in ms. */
+/** Transitions of the switch from the home page to the results and back; durations and delays in ms. */
 export const motion = {
   fadeOut: { duration: 450, easing: "ease-out", delay: 0 },
   move: { duration: 1200, easing: "cubic-bezier(0.45, 0, 0.2, 1)", delay: 0 },

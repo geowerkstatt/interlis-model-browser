@@ -161,7 +161,8 @@ const themeOptions = {
   shadows,
   focusVisible: focusRing,
   elevation: { ...elevation },
-  motion: { ...motion },
+  // MUI's own transitions end at once for readers who ask the system for reduced motion, as the search animation does.
+  motion: { ...motion, reducedMotion: "system" },
   components: {
     MuiCssBaseline: {
       styleOverrides: {

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Box, CircularProgress } from "@mui/material";
 import { Results } from "./Results";
@@ -6,8 +6,10 @@ import { SearchField } from "./SearchField";
 import { SurveyGrid } from "./SurveyGrid";
 import { HomeIntro } from "./HomeIntro";
 import { ExampleSearches } from "./ExampleSearches";
+import { FooterContext } from "./FooterContext";
 import { readFilters } from "./FilterValues";
 import { SearchParams, startSearch } from "./SearchParams";
+import { useLayoutSwitchMotion } from "./useLayoutSwitchMotion";
 import { useLoadSearchResults, useSearchResults, useSuggestions } from "../queries";
 
 const noModels = [];
@@ -16,13 +18,20 @@ const noModels = [];
 // it moves to the top and takes the full width above the results. The home content sits 36 px above the middle of the
 // page, as designed, and keeps at least 32 px from the app bar on short windows.
 const homeLayout = { justifyContent: "center", alignItems: "center", pt: 8, pb: 26 };
-const homeFieldLayout = { width: "100%", maxWidth: 800, mt: 10, mb: 5 };
-const resultsFieldLayout = { width: "100%", mt: 8, mb: 6 };
+// Between the two the field widens or narrows around its center, through its max-width, above the content that fades
+// out and in around it.
+const fieldLayout = { width: "100%", alignSelf: "center", position: "relative", zIndex: 1 };
+const homeFieldLayout = { ...fieldLayout, maxWidth: 800, mt: 10, mb: 5 };
+const resultsFieldLayout = { ...fieldLayout, maxWidth: "100%", mt: 8, mb: 6 };
+const resultsLayout = { display: "flex", flexDirection: "column" };
+
+/** Whether the search parameters show the home page: they have no search term, also not an empty one. */
+const showsHome = (searchParams) => searchParams.get(SearchParams.Query) === null;
 
 export function Home() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get(SearchParams.Query);
-  const isHome = query === null;
+  const isHome = showsHome(searchParams);
   // Text typed but not yet searched for, together with the search term it was typed over. Once the URL brings
   // another search, for example with the back button, the field shows that search's term instead.
   const [typed, setTyped] = useState({ text: null, over: query });
@@ -34,6 +43,16 @@ export function Home() {
   // Only typed text asks for suggestions, not the term of a search already made.
   const searchOptions = useSuggestions(typedText ?? "", filters);
   const searchField = useRef(null);
+  const fieldFrame = useRef(null);
+  const grid = useRef(null);
+  const intro = useRef(null);
+  const examples = useRef(null);
+  const results = useRef(null);
+  const prepareLayoutSwitch = useLayoutSwitchMotion(isHome ? "home" : "results", {
+    field: fieldFrame,
+    parts: isHome ? { grid, intro, examples } : { results },
+    footer: use(FooterContext),
+  });
 
   // A failed search shows zero models, as a search without matches does. When only refreshing cached results
   // failed, the query keeps them, and they stay on screen.
@@ -42,6 +61,10 @@ export function Home() {
   // Repeating the current search adds no history entry, so the back button never seems to do nothing.
   function navigateToSearch(term) {
     const next = startSearch(searchParams, term);
+    // Searching from the home page and resetting a search switch the layout, animated from where everything is now.
+    if (showsHome(next) !== isHome) {
+      prepareLayoutSwitch();
+    }
     setTyped({ text: null, over: term });
     setSearchParams(next, { replace: next.toString() === searchParams.toString() });
   }
@@ -65,26 +88,31 @@ export function Home() {
   // The children keep their places whether the home page shows or not, so React keeps the same search field.
   return (
     <Box name="home" sx={{ flexGrow: 1, display: "flex", flexDirection: "column", ...(isHome && homeLayout) }}>
-      {isHome && <SurveyGrid />}
-      {isHome && <HomeIntro />}
-      <SearchField
-        ref={searchField}
-        text={inputText}
-        suggestions={searchOptions}
-        // Every search can be reset, also one that failed or found nothing; on the home page only typed text.
-        showReset={!isHome || inputText !== ""}
-        onTextChange={(text) => setTyped({ text, over: query })}
-        onSearch={search}
-        onReset={() => navigateToSearch(null)}
-        sx={isHome ? homeFieldLayout : resultsFieldLayout}
-      />
-      {isHome && <ExampleSearches onSearch={searchExample} />}
-      {searchResults.isLoading && (
-        <Box sx={{ mt: 20 }}>
-          <CircularProgress />
+      {isHome && <SurveyGrid ref={grid} />}
+      {isHome && <HomeIntro ref={intro} />}
+      <Box ref={fieldFrame} sx={isHome ? homeFieldLayout : resultsFieldLayout}>
+        <SearchField
+          ref={searchField}
+          text={inputText}
+          suggestions={searchOptions}
+          // Every search can be reset, also one that failed or found nothing; on the home page only typed text.
+          showReset={!isHome || inputText !== ""}
+          onTextChange={(text) => setTyped({ text, over: query })}
+          onSearch={search}
+          onReset={() => navigateToSearch(null)}
+        />
+      </Box>
+      {isHome && <ExampleSearches ref={examples} onSearch={searchExample} />}
+      {!isHome && (
+        <Box ref={results} sx={resultsLayout}>
+          {searchResults.isLoading && (
+            <Box sx={{ mt: 20 }}>
+              <CircularProgress />
+            </Box>
+          )}
+          {models !== null && <Results models={models} repositoryTree={searchResults.data?.repositoryTree} />}
         </Box>
       )}
-      {models !== null && <Results models={models} repositoryTree={searchResults.data?.repositoryTree} />}
     </Box>
   );
 }
