@@ -1,13 +1,30 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mockApi.js";
 
-test("shows the application version", async ({ page }) => {
-  await mockApi(page, { version: () => ({ body: "457.31.0.4651", contentType: "text/plain" }) });
+test("shows the application version without the commit it was built from", async ({ page }) => {
+  const commit = "c0f82fb87c5138388472f631301d40919df36d38";
+  await mockApi(page, { version: () => ({ body: `457.31.0.4651+${commit}`, contentType: "text/plain" }) });
 
   await page.goto("/");
 
-  await expect(page.getByText("Version: 457.31.0.4651")).toBeVisible();
+  await expect(page.getByText("Version 457.31.0.4651", { exact: true })).toBeVisible();
+  await expect(page.getByText(commit)).toHaveCount(0);
 });
+
+// Phones show "INTERLIS" or the logo alone; screen readers still get the whole name.
+for (const width of [320, 400]) {
+  test(`names the app to screen readers in a ${width} px wide window`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await mockApi(page);
+
+    await page.goto("/");
+
+    await expect(page.getByRole("banner")).toMatchAriaSnapshot(`
+      - banner:
+        - text: INTERLIS Model Browser
+    `);
+  });
+}
 
 const searchButtonTexts = [
   { locale: "de", text: "Suchen" },

@@ -25,6 +25,7 @@
   "invalid-model-url": "URL de modèle non valide",
   "issuer": "Émetteur",
   "issuers": "Émetteurs",
+  "language": "Langue",
   "last-updated": "Dernière mise à jour",
   "latest-version": "Dernière version",
   "list-view": "Liste",
@@ -51,5 +52,6 @@
   "title": "Titre",
   "to-search": "Vers la recherche",
   "to": "À",
+  "version": "Version {{version}}",
   "width": "Largeur"
 }

@@ -12,7 +12,8 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  *   bgcolor: "surface.canvas", bgcolor: "primary.subtle").
  * - theme.elevation holds the shadows, theme.motion the transitions of the search animation.
  * - Buttons: contained is the primary action (size="large" in the search field), outlined the secondary one, text the
- *   quiet one, color="inverse" for buttons and icon buttons on the navy app bar.
+ *   quiet one, color="inverse" for buttons and icon buttons on the navy app bar. <Select variant="standard"
+ *   color="inverse" disableUnderline> is the language pill on the app bar.
  * - Chips: filled for model tags, outlined for clickable model names, color="primary" for the schema language.
  * - ToggleButtonGroup is the segmented control of the result views.
  */
@@ -50,6 +51,7 @@ const iconButton = {
   default: { size: 36, icon: 20 },
   inverse: { size: 40, icon: 22 },
 };
+const selectIcon = 20;
 const checkbox = { icon: 24, box: 18, target: 32, labelGap: 10 };
 const checkboxPadding = (checkbox.target - checkbox.icon) / 2;
 const checkboxBoxInset = checkboxPadding + (checkbox.icon - checkbox.box) / 2;
@@ -238,6 +240,48 @@ const themeOptions = {
             },
           ],
         },
+      },
+    },
+
+    // Flat, as the design has no shadow under the bar. MUI's AppBar already draws a canvas halo around the focus ring of
+    // its controls, so the navy ring shows on navy.
+    MuiAppBar: {
+      defaultProps: { elevation: 0 },
+    },
+
+    // The language pill on the app bar: <Select variant="standard" color="inverse" disableUnderline />. Its focus ring
+    // sits outside the pill like on the other app bar controls and shows on keyboard focus only, as on buttons.
+    MuiInput: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          variants: [
+            {
+              props: { color: "inverse" },
+              style: {
+                ...text.labelM,
+                paddingLeft: space[3],
+                paddingRight: space[2],
+                color: color.text.inverse,
+                backgroundColor: color.overlay.inverseSubtle,
+                borderRadius: radius.sm,
+                "&.Mui-focused": { outlineColor: "transparent", boxShadow: "none" },
+                "&:has(:focus-visible)": theme.focusVisible,
+                "& .MuiInputBase-input.MuiSelect-select": {
+                  minHeight: 0,
+                  paddingTop: space[1],
+                  paddingBottom: space[1],
+                  paddingLeft: 0,
+                },
+                "& .MuiSelect-icon": {
+                  top: `calc(50% - ${px(selectIcon / 2)})`,
+                  right: space[2],
+                  fontSize: selectIcon,
+                  color: color.text.inverse,
+                },
+              },
+            },
+          ],
+        }),
       },
     },
 
