@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ModelRepoBrowser.Models;
+using ModelRepoBrowser.Search;
 using Swashbuckle.AspNetCore.Annotations;
 
 namespace ModelRepoBrowser.Controllers;
@@ -32,6 +33,7 @@ public class SearchController : ControllerBase
     /// <param name="dependsOnModels" example='["CHAdminCodes_V1", "GeometryCHLV95_V1"]'>The dependsOnModels list to filter the found models by.</param>
     /// <param name="publishedFrom">The search result contains only models that were published after this date.</param>
     /// <param name="publishedTo">The search result contains only models that were published before this date.</param>
+    /// <param name="cancellationToken">Cancels the search when the client disconnects.</param>
     /// <returns>
     /// The root of the <see cref="Repository"/> tree or <c>null</c> if no <see cref="Model"/>
     /// matched the <paramref name="query"/> and the filters. The Repositories contain only <see cref="Model"/>s
@@ -49,7 +51,8 @@ public class SearchController : ControllerBase
         [FromQuery] string[]? schemaLanguages = null,
         [FromQuery] string[]? dependsOnModels = null,
         [FromQuery] DateOnly? publishedFrom = null,
-        [FromQuery] DateOnly? publishedTo = null)
+        [FromQuery] DateOnly? publishedTo = null,
+        CancellationToken cancellationToken = default)
     {
         if (logger.IsEnabled(LogLevel.Information))
         {
@@ -75,7 +78,8 @@ public class SearchController : ControllerBase
             logger.LogWarning(ex, "Writing query <{SearchQuery}> to the database log failed.", trimmedQuery.EscapeNewLines());
         }
 
-        var repositories = await SearchRepositories(trimmedQuery, issuers, schemaLanguages, dependsOnModels, publishedFrom, publishedTo).ConfigureAwait(false);
+        var search = await ModelSearch.CreateAsync(context, trimmedQuery, cancellationToken).ConfigureAwait(false);
+        var repositories = await SearchRepositories(search, issuers, schemaLanguages, dependsOnModels, publishedFrom, publishedTo, cancellationToken).ConfigureAwait(false);
 
         // Flag results if querystring was found in dependsOnModels
         repositories = repositories.Values.Select(r =>
@@ -131,12 +135,13 @@ public class SearchController : ControllerBase
     /// <param name="issuers" example='["http://www.interlis.ch/models","http://www.geo.admin.ch", "http://models.geo.bl.ch/AfW"]'>The issuers to filter the found models by.</param>
     /// <param name="schemaLanguages" example='["ili1","ili2_2","ili2_3" "ili2_4"]'>The schemaLanguages to filter the found models by.</param>
     /// <param name="dependsOnModels" example='["CHAdminCodes_V1", "GeometryCHLV95_V1"]'>The dependsOnModels list to filter the found models by.</param>
+    /// <param name="cancellationToken">Cancels the search when the client disconnects.</param>
     /// <returns>A sequence of <see cref="Model.Name"/> related to <paramref name="query"/>.</returns>
     [HttpGet("suggest")]
     [SwaggerResponse(StatusCodes.Status200OK, "The names of all INTERLIS models matching the search.", typeof(IEnumerable<string>), ContentTypes = new[] { "application/json" })]
     [SwaggerResponse(StatusCodes.Status204NoContent, "No INTERLIS model matching the search query exists. Nothing returned.", ContentTypes = new[] { "application/json" })]
     [SwaggerResponse(StatusCodes.Status400BadRequest, "The server cannot process the request due to invalid or malformed request.", typeof(ProblemDetails), ContentTypes = new[] { "application/json" })]
-    public async Task<IEnumerable<string>> GetSearchSuggestions([FromQuery] string? query, [FromQuery] string[]? repositoryNames = null, [FromQuery] string[]? issuers = null, [FromQuery] string[]? schemaLanguages = null, [FromQuery] string[]? dependsOnModels = null)
+    public async Task<IEnumerable<string>> GetSearchSuggestions([FromQuery] string? query, [FromQuery] string[]? repositoryNames = null, [FromQuery] string[]? issuers = null, [FromQuery] string[]? schemaLanguages = null, [FromQuery] string[]? dependsOnModels = null, CancellationToken cancellationToken = default)
     {
         if (logger.IsEnabled(LogLevel.Debug))
         {
@@ -149,7 +154,8 @@ public class SearchController : ControllerBase
             return Enumerable.Empty<string>();
         }
 
-        var repositories = await SearchRepositories(trimmedQuery, issuers, schemaLanguages, dependsOnModels).ConfigureAwait(false);
+        var search = await ModelSearch.CreateAsync(context, trimmedQuery, cancellationToken).ConfigureAwait(false);
+        var repositories = await SearchRepositories(search, issuers, schemaLanguages, dependsOnModels, cancellationToken: cancellationToken).ConfigureAwait(false);
         RemoveModelsOutside(repositoryNames, repositories.Values);
 
         return repositories
@@ -159,21 +165,13 @@ public class SearchController : ControllerBase
             .ToList();
     }
 
-    private Task<Dictionary<string, Repository>> SearchRepositories(string query, string[]? issuers = null, string[]? schemaLanguages = null, string[]? dependsOnModels = null, DateOnly? publishedFrom = null, DateOnly? publishedTo = null)
+    private Task<Dictionary<string, Repository>> SearchRepositories(ModelSearch search, string[]? issuers = null, string[]? schemaLanguages = null, string[]? dependsOnModels = null, DateOnly? publishedFrom = null, DateOnly? publishedTo = null, CancellationToken cancellationToken = default)
     {
-        var searchPattern = $"%{EscapeLikePattern(query)}%";
-
-        var modelsNamesFoundFromCatalogs = context.Catalogs
-            .Where(c => EF.Functions.ILike(c.Identifier, searchPattern, @"\"))
-            .Select(c => c.ReferencedModels)
-            .AsEnumerable()
-            .SelectMany(c => c)
-            .Distinct()
-            .ToList();
-
         if (schemaLanguages != null && schemaLanguages.All(string.IsNullOrEmpty)) schemaLanguages = null;
         if (dependsOnModels != null && dependsOnModels.All(string.IsNullOrEmpty)) dependsOnModels = null;
         if (issuers != null && issuers.All(string.IsNullOrEmpty)) issuers = null;
+
+        var matchingModelIds = search.MatchingModelIds(context.Models);
 
 #pragma warning disable CS8604 // Possible null reference argument.
         return context.Repositories
@@ -186,16 +184,9 @@ public class SearchController : ControllerBase
                 .Where(m => m.PublishingDate == null || publishedFrom == null || DateOnly.FromDateTime(m.PublishingDate.Value) >= publishedFrom)
                 .Where(m => m.PublishingDate == null || publishedTo == null || DateOnly.FromDateTime(m.PublishingDate.Value) <= publishedTo)
                 .Where(m => !EF.Functions.ILike(m.File, "obsolete/%"))
-                .Where(m =>
-                    EF.Functions.ILike(m.Name, searchPattern, @"\")
-                    || EF.Functions.ILike(m.Version, searchPattern, @"\")
-                    || EF.Functions.ILike(m.File, searchPattern, @"\")
-                    || EF.Functions.ILike(m.Title, searchPattern, @"\")
-                    || modelsNamesFoundFromCatalogs.Contains(m.Name)
-                    || m.Tags.Contains(query)
-                    || m.DependsOnModel.Contains(query)))
+                .Where(m => matchingModelIds.Contains(m.Id)))
             .AsNoTracking()
-            .ToDictionaryAsync(r => r.HostNameId);
+            .ToDictionaryAsync(r => r.HostNameId, cancellationToken);
 #pragma warning restore CS8604 // Possible null reference argument.
     }
 
@@ -210,13 +201,5 @@ public class SearchController : ControllerBase
             .ToHashSet();
 
         return repository.Models.Count > 0 || repository.SubsidiarySites.Count > 0;
-    }
-
-    internal string? EscapeLikePattern(string pattern)
-    {
-        return pattern
-            ?.Replace(@"\", @"\\", StringComparison.OrdinalIgnoreCase)
-            ?.Replace("_", @"\_", StringComparison.OrdinalIgnoreCase)
-            ?.Replace("%", @"\%", StringComparison.OrdinalIgnoreCase);
     }
 }
