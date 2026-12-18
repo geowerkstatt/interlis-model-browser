@@ -130,14 +130,14 @@ test("filters by publishing date", async ({ page }) => {
 });
 
 test("hides the results found through referenced models", async ({ page }) => {
-  await page.getByLabel("Resultate die sich auf referenzierte Modelle beziehen ausblenden").check();
+  await page.getByLabel("Resultate, die sich auf referenzierte Modelle beziehen, ausblenden").check();
 
   await expect(resultCount(page)).toHaveText("10 Modelle gefunden");
 });
 
 test("hides the results found through referenced models together with another filter", async ({ page }) => {
   await checkbox(page, "INTERLIS 1").uncheck();
-  await page.getByLabel("Resultate die sich auf referenzierte Modelle beziehen ausblenden").check();
+  await page.getByLabel("Resultate, die sich auf referenzierte Modelle beziehen, ausblenden").check();
 
   // 12 models without Grundwasser_V1_1 (INTERLIS 1), Hydrologie_V1 and SO_Naturgefahren_V1 (dependsOnModel results).
   await expect(resultCount(page)).toHaveText("9 Modelle gefunden");

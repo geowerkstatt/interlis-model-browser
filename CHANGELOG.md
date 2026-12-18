@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The web interface has a new look: the navy of the INTERLIS logo as its main color, a light blue-grey background and the IBM Plex Sans and IBM Plex Mono typefaces. Buttons, checkboxes, input fields, chips, pagination and the result table follow the new design, and text and control outlines meet the WCAG 2.2 AA contrast ratios. Every control shows a navy focus ring when reached with the keyboard.
+
+## v1.0.205 - 2026-12-18
+
 ### Added
 
 - The notes of every GitHub release list the changes since the previous release, taken from this changelog.
@@ -31,3 +37,4 @@ All notable changes to this project are documented in this file. The format is b
 - The "last updated" filter includes the models updated on its last day.
 - The copy buttons of the embed dialog copy the tag as shown; the embed tag had a double slash in its address. Both tags have a space before `width`, and their fields are read-only and named for screen readers.
 - The filter lists the repositories alphabetically by the host name it shows, on every level of the tree.
+- Corrected wording, grammar and capitalization of the French, Italian and German interface texts. The French interface now calls the Impressum "Mentions légales" and the schema language "Langage du schéma".
