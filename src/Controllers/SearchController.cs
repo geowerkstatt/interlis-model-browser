@@ -20,13 +20,13 @@ public class SearchController : ControllerBase
     }
 
     /// <summary>
-    /// Search the Model Repositories for Models that match the <paramref name="query"/>
-    /// with their Name, Version, File path or Tags. If the <paramref name="query"/> matches
-    /// a catalog name its referenced models are also included in the search result.
+    /// Search the Model Repositories for Models that match every term of the <paramref name="query"/>
+    /// in their Name, Version, File path, Title, short description, Tags or referenced models. If a term matches
+    /// the identifier or title of a catalog, the models it references count as matches for that term.
     /// Search results can be limited by additionally supplying one or multiple filter parameters:
     /// <paramref name="repositoryNames"/>, <paramref name="issuers"/>, <paramref name="schemaLanguages"/>, <paramref name="dependsOnModels"/>, <paramref name="publishedFrom"/>, <paramref name="publishedTo"/>.
     /// </summary>
-    /// <param name="query" example="kgdm">The query string to search for.</param>
+    /// <param name="query" example="kgdm">The text to search for. Words separated by spaces must all match, in any order and in any of the searched fields; text in double quotes is searched as one phrase. ä, ö and ü also match ae, oe and ue, and the other way round. At most 10 words or phrases are used.</param>
     /// <param name="repositoryNames" example='["models.geo.admin.ch", "models.geo.bl.ch"]'>The names of the repositories in which to search. Only the models of these repositories are returned, not those of their parent or subsidiary repositories.</param>
     /// <param name="issuers" example='["http://www.interlis.ch/models","http://www.geo.admin.ch", "http://models.geo.bl.ch/AfW"]'>The issuers to filter the found models by.</param>
     /// <param name="schemaLanguages" example='["ili1","ili2_2","ili2_3" "ili2_4"]'>The schemaLanguages to filter the found models by.</param>
@@ -125,7 +125,7 @@ public class SearchController : ControllerBase
     /// <summary>
     /// Get search query suggestions based on <paramref name="query"/>.
     /// </summary>
-    /// <param name="query" example="kgdm">The query string to search for.</param>
+    /// <param name="query" example="kgdm">The text to search for. Words separated by spaces must all match, in any order and in any of the searched fields; text in double quotes is searched as one phrase. ä, ö and ü also match ae, oe and ue, and the other way round. At most 10 words or phrases are used.</param>
     /// <param name="repositoryNames" example='["models.geo.admin.ch", "models.geo.bl.ch"]'>The names of the repositories in which to search. Only the models of these repositories are suggested, not those of their parent or subsidiary repositories.</param>
     /// <param name="issuers" example='["http://www.interlis.ch/models","http://www.geo.admin.ch", "http://models.geo.bl.ch/AfW"]'>The issuers to filter the found models by.</param>
     /// <param name="schemaLanguages" example='["ili1","ili2_2","ili2_3" "ili2_4"]'>The schemaLanguages to filter the found models by.</param>

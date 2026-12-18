@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Changed
 
 - The web interface has a new look: the navy of the INTERLIS logo as its main color, a light blue-grey background and the IBM Plex Sans and IBM Plex Mono typefaces. Buttons, checkboxes, input fields, chips, pagination and the result table follow the new design, and text and control outlines meet the WCAG 2.2 AA contrast ratios. Every control shows a navy focus ring when reached with the keyboard.
+- The search finds models that contain all entered words, in any order and in any searched field, so `vsa dss` finds the VSADSS models. Text in double quotes is searched as one phrase. Words with ä, ö or ü also find the spelling with ae, oe or ue, and the other way round. Tags and referenced models match regardless of upper and lower case, and the search now also covers short descriptions and catalog titles.
 
 ## v1.0.205 - 2026-12-18
 
