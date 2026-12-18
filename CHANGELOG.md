@@ -7,6 +7,11 @@ All notable changes to this project are documented in this file. The format is b
 ### Changed
 
 - The web interface has a new look: the navy of the INTERLIS logo as its main color, a light blue-grey background and the IBM Plex Sans and IBM Plex Mono typefaces. Buttons, checkboxes, input fields, chips, pagination and the result table follow the new design, and text and control outlines meet the WCAG 2.2 AA contrast ratios. Every control shows a navy focus ring when reached with the keyboard.
+- The app bar spans the window: the INTERLIS logo and the app name at its left edge, Impressum, embed code and language at its right edge. On phones the name shortens to "INTERLIS" so everything fits. The version moved from the bottom right corner of the window into a footer at the end of the page, and shows the version number only, without the commit it was built from.
+
+### Fixed
+
+- The button that generates the embed code can be reached and opened with the keyboard and has a name for screen readers. The language menu on the app bar has a name for screen readers too, and its arrow is clearly visible on the navy bar.
 
 ## v1.0.205 - 2026-12-18
 
