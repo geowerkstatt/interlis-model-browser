@@ -34,7 +34,7 @@ import { ColumnsPanelTrigger, DataGrid, useGridRootProps } from "@mui/x-data-gri
 function ColumnsToolbar() {
   const { localeText } = useGridRootProps();
   return (
-    <Stack direction="row" spacing={2} sx={{ marginLeft: "5px" }}>
+    <Stack direction="row" spacing={4} sx={{ marginLeft: "5px" }}>
       <ColumnsPanelTrigger size="small" startIcon={<ViewColumnIcon />}>
         {localeText.toolbarColumns}
       </ColumnsPanelTrigger>
@@ -195,8 +195,8 @@ export function Results({ models, repositoryTree }) {
 
   return (
     <>
-      <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "flex-end" }}>
-        <Typography variant="h4" sx={{ mt: 6, ml: 1, flexGrow: 1 }}>
+      <Stack direction="row" spacing={4} sx={{ justifyContent: "space-between", alignItems: "flex-end" }}>
+        <Typography variant="h4" sx={{ mt: 12, ml: 2, flexGrow: 1 }}>
           {filteredModels.length + " " + t("models-found", { count: filteredModels.length })}
         </Typography>
         <ButtonGroup>
@@ -217,7 +217,7 @@ export function Results({ models, repositoryTree }) {
         <Filter models={models} repositoryTree={repositoryTree} onClose={() => setIsFilterOpen(false)} />
       )}
       {showsTable ? (
-        <Box sx={{ bgcolor: "background.paper", marginBottom: 8, marginTop: 4 }}>
+        <Box sx={{ bgcolor: "background.paper", marginBottom: 16, marginTop: 8 }}>
           {filteredModels.length > 0 && (
             <DataGrid
               rows={filteredModels}
@@ -249,9 +249,9 @@ export function Results({ models, repositoryTree }) {
           )}
         </Box>
       ) : (
-        <Box sx={{ width: "100%", bgcolor: "background.paper", marginBottom: 8 }}>
+        <Box sx={{ width: "100%", bgcolor: "background.paper", marginBottom: 16 }}>
           {filteredModels.slice((page - 1) * pageSize, page * pageSize).map((model) => (
-            <Box key={model.id} direction="column" sx={{ mt: 6, alignItems: "flex-start" }}>
+            <Box key={model.id} direction="column" sx={{ mt: 12, alignItems: "flex-start" }}>
               <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center" }}>
                 <Button sx={{ color: "text.primary", textTransform: "none" }}>
                   <DetailLink
@@ -265,7 +265,7 @@ export function Results({ models, repositoryTree }) {
                   </Tooltip>
                 )}
                 {model.tags &&
-                  model.tags.map((tag) => tag.length > 0 && <Chip key={tag} sx={{ margin: 1 }} label={tag} />)}
+                  model.tags.map((tag) => tag.length > 0 && <Chip key={tag} sx={{ margin: 2 }} label={tag} />)}
               </Stack>
               <Stack
                 direction={{ xs: "column", sm: "column", md: "row" }}
@@ -276,35 +276,35 @@ export function Results({ models, repositoryTree }) {
                 }}
               >
                 {!!model.title && (
-                  <Box sx={{ ml: 1, mt: 1 }}>
-                    <TitleIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                  <Box sx={{ ml: 2, mt: 2 }}>
+                    <TitleIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                     {t("title")}: {model.title}
                   </Box>
                 )}
-                <Box sx={{ ml: 1, mt: 1 }}>
-                  <SellIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                <Box sx={{ ml: 2, mt: 2 }}>
+                  <SellIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                   {t("schema-language")}: {SchemaLanguages[model.schemaLanguage]}
                 </Box>
-                <Box sx={{ ml: 1, mt: 1 }}>
-                  <CloudQueueIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                <Box sx={{ ml: 2, mt: 2 }}>
+                  <CloudQueueIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                   {t("model-repository")}: {model.modelRepository}
                 </Box>
-                <Box sx={{ ml: 1, mt: 1 }}>
-                  <FlagIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                <Box sx={{ ml: 2, mt: 2 }}>
+                  <FlagIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                   {t("latest-version")}: {model.version}
                 </Box>
-                <Box sx={{ ml: 1, mt: 1 }}>
-                  <EditIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                <Box sx={{ ml: 2, mt: 2 }}>
+                  <EditIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                   {t("issuer")}: {model.issuer}
                 </Box>
                 {model.publishingDate && (
-                  <Box sx={{ ml: 1, mt: 1 }}>
-                    <RestoreIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                  <Box sx={{ ml: 2, mt: 2 }}>
+                    <RestoreIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                     {t("last-updated")}: {new Date(model.publishingDate).toLocaleDateString()}
                   </Box>
                 )}
-                <Box sx={{ ml: 1, mt: 1 }}>
-                  <InsertDriveFileIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                <Box sx={{ ml: 2, mt: 2 }}>
+                  <InsertDriveFileIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                   {t("file")}:{" "}
                   {model.uri ? (
                     <a href={model.uri} target="_blank" rel="noreferrer">
@@ -315,8 +315,8 @@ export function Results({ models, repositoryTree }) {
                   )}
                 </Box>
                 {model.furtherInformation && (
-                  <Box sx={{ ml: 1, mt: 1 }}>
-                    <InfoIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+                  <Box sx={{ ml: 2, mt: 2 }}>
+                    <InfoIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                     <a href={model.furtherInformation} target="_blank" rel="noreferrer">
                       {t("more-information")}
                     </a>
@@ -327,7 +327,7 @@ export function Results({ models, repositoryTree }) {
           ))}
           {pageCount > 1 && (
             <Pagination
-              sx={{ marginTop: 3 }}
+              sx={{ marginTop: 6 }}
               page={page}
               count={pageCount}
               onChange={(event, newPage) => showPage(newPage)}
