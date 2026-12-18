@@ -81,15 +81,10 @@ public class SearchController : ControllerBase
         var search = await ModelSearch.CreateAsync(context, trimmedQuery, cancellationToken).ConfigureAwait(false);
         var repositories = await SearchRepositories(search, issuers, schemaLanguages, dependsOnModels, publishedFrom, publishedTo, cancellationToken).ConfigureAwait(false);
 
-        // Flag results if querystring was found in dependsOnModels
-        repositories = repositories.Values.Select(r =>
+        foreach (var model in repositories.Values.SelectMany(r => r.Models))
         {
-            r.Models.ToList().ForEach(m =>
-            {
-                m.IsDependOnModelResult = m.DependsOnModel.Contains(trimmedQuery);
-            });
-            return r;
-        }).ToDictionary(r => r.HostNameId);
+            model.IsDependOnModelResult = search.IsFoundOnlyViaReferencedModels(model);
+        }
 
         // Create repository tree
         foreach (var repository in repositories.Values)

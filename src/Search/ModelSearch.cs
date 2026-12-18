@@ -59,6 +59,22 @@ public sealed class ModelSearch
     }
 
     /// <summary>
+    /// Returns <c>true</c> if <paramref name="model"/> is found only because of its referenced models: without matches
+    /// on <see cref="Model.DependsOnModel"/>, <see cref="MatchingModelIds"/> would not find it.
+    /// Applies the same rules as <see cref="MatchingModelIds"/>, in memory, to a model that search found.
+    /// </summary>
+    public bool IsFoundOnlyViaReferencedModels(Model model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+
+        var foundWithoutReferencedModels =
+            terms.All(term => MatchesTermWithoutReferencedModels(term, model))
+            || model.Tags.Any(tag => tag.Equals(wholeInput, StringComparison.OrdinalIgnoreCase));
+
+        return !foundWithoutReferencedModels;
+    }
+
+    /// <summary>
     /// Escapes the LIKE wildcards in <paramref name="pattern"/>, so user input never acts as a wildcard.
     /// </summary>
     internal static string EscapeLikePattern(string pattern)
@@ -96,6 +112,23 @@ public sealed class ModelSearch
             || catalogModelNames.Contains(m.Name)
             || m.Tags.Any(tag => exactPatterns.Any(p => EF.Functions.ILike(tag, p, EscapeCharacter)))
             || m.DependsOnModel.Any(reference => exactPatterns.Any(p => EF.Functions.ILike(reference, p, EscapeCharacter)));
+    }
+
+    private static bool MatchesTermWithoutReferencedModels(TermMatch term, Model model)
+    {
+        return term.CatalogModelNames.Contains(model.Name)
+            || term.Term.Variants.Any(variant =>
+                ContainsIgnoringCase(model.Name, variant)
+                || ContainsIgnoringCase(model.Version, variant)
+                || ContainsIgnoringCase(model.File, variant)
+                || ContainsIgnoringCase(model.Title, variant)
+                || ContainsIgnoringCase(model.ShortDescription, variant)
+                || model.Tags.Any(tag => tag.Equals(variant, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static bool ContainsIgnoringCase(string? text, string value)
+    {
+        return text is not null && text.Contains(value, StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed record TermMatch(SearchTerm Term, string[] ContainsPatterns, string[] ExactPatterns, List<string> CatalogModelNames);

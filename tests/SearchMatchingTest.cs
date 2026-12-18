@@ -121,6 +121,44 @@ public class SearchMatchingTest
         CollectionAssert.AreEqual(new[] { "VSADSS_2020_LV95" }, suggestions.ToArray());
     }
 
+    [TestMethod]
+    public async Task SearchMarksModelsFoundOnlyViaReferencedModels()
+    {
+        var result = await controller.Search("Units");
+        AssertMarked(result, "VSADSS_2020_LV95", true);
+        AssertMarked(result, "AdministrativeUnits_V1", false);
+    }
+
+    [TestMethod]
+    public async Task SearchMarksEveryModelFoundOnlyThroughTheReference()
+    {
+        var result = await controller.Search("geometrychlv95_v1");
+        AssertMarked(result, "VSADSS_2020_LV95", true);
+        AssertMarked(result, "Gewaesserraum_ohne_BE_V100", true);
+        AssertMarked(result, "DMAV_Bodenbedeckung_V1_1", true);
+    }
+
+    [TestMethod]
+    public async Task SearchDoesNotMarkCatalogOrDirectMatches()
+    {
+        AssertMarked(await controller.Search("Bodenklassierung"), "DMAV_Bodenbedeckung_V1_1", false);
+        AssertMarked(await controller.Search("vsa dss"), "VSADSS_2020_LV95", false);
+    }
+
+    [TestMethod]
+    public async Task SearchMarksModelWhenOneTermMatchesOnlyAReference()
+    {
+        // "vsa" matches the name, "units" only the referenced model.
+        AssertMarked(await controller.Search("vsa units"), "VSADSS_2020_LV95", true);
+    }
+
+    private static void AssertMarked(Repository? result, string modelName, bool expectedMarked)
+    {
+        Assert.IsNotNull(result);
+        var model = result.GetAllModels().Single(m => m.Name == modelName);
+        Assert.AreEqual(expectedMarked, model.IsDependOnModelResult, $"Model <{modelName}>");
+    }
+
     private static void AssertModelNames(Repository? result, params string[] expectedModelNames)
     {
         var foundNames = result?.GetAllModels().Select(m => m.Name).Order(StringComparer.Ordinal).ToArray() ?? Array.Empty<string>();

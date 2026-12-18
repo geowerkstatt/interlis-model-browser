@@ -125,8 +125,8 @@ public class SearchControllerTest
         var searchResult = await controller.Search("Home Loan Account");
         Assert.IsNotNull(searchResult);
         var models = searchResult.GetAllModels();
-        models.Where(m => m.IsDependOnModelResult == true).AssertCount(2);
-        models.Where(m => m.IsDependOnModelResult == false).AssertCount(5);
+        models.Where(m => m.IsDependOnModelResult == true).AssertCount(3);
+        models.Where(m => m.IsDependOnModelResult == false).AssertCount(4);
         models.AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
 
         // The whole input still matches a referenced model containing spaces, ignoring case.
