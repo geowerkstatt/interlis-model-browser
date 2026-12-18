@@ -117,6 +117,11 @@ public class SearchControllerTest
         var differentCase = await controller.Search("SpecialiST");
         Assert.IsNotNull(differentCase);
         differentCase.GetAllModels().AssertSingleItem(m => m.Id == 23, m => m.Tags.AssertContains("Specialist"));
+
+        var exactCase = await controller.Search("Specialist");
+        CollectionAssert.AreEquivalent(
+            exactCase!.GetAllModels().Select(m => m.Id).ToArray(),
+            differentCase.GetAllModels().Select(m => m.Id).ToArray());
     }
 
     [TestMethod]
@@ -130,11 +135,16 @@ public class SearchControllerTest
         models.AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
 
         // The whole input still matches a referenced model containing spaces, ignoring case.
+        var expectedIds = models.Select(m => m.Id).ToArray();
         searchResult = await controller.Search("home loan account");
-        searchResult!.GetAllModels().AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
+        Assert.IsNotNull(searchResult);
+        searchResult.GetAllModels().AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
+        CollectionAssert.AreEquivalent(expectedIds, searchResult.GetAllModels().Select(m => m.Id).ToArray());
 
         searchResult = await controller.Search("HOme Loan Account");
-        searchResult!.GetAllModels().AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
+        Assert.IsNotNull(searchResult);
+        searchResult.GetAllModels().AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
+        CollectionAssert.AreEquivalent(expectedIds, searchResult.GetAllModels().Select(m => m.Id).ToArray());
     }
 
     [TestMethod]
@@ -477,5 +487,15 @@ public class SearchControllerTest
     {
         var suggestions = await controller.GetSearchSuggestions(" ");
         suggestions.AssertCount(0);
+    }
+
+    [TestMethod]
+    public async Task GetSearchSuggestionsOnlyQuotes()
+    {
+        foreach (var query in new[] { "\"", "\"\"", "\" \"" })
+        {
+            var suggestions = await controller.GetSearchSuggestions(query);
+            suggestions.AssertCount(0);
+        }
     }
 }

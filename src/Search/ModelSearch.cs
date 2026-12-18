@@ -10,6 +10,7 @@ namespace ModelRepoBrowser.Search;
 /// </summary>
 public sealed class ModelSearch
 {
+    // Every EF.Functions.ILike call passes it: without an escape character Npgsql emits ESCAPE '', which turns off the escaping of user input (%, _ and \ would act as wildcards).
     private const string EscapeCharacter = @"\";
 
     private readonly IReadOnlyList<TermMatch> terms;
@@ -20,6 +21,11 @@ public sealed class ModelSearch
         this.terms = terms;
         this.wholeInput = wholeInput;
     }
+
+    /// <summary>
+    /// Gets a value indicating whether the input has at least one term.
+    /// </summary>
+    public bool HasTerms => terms.Count > 0;
 
     /// <summary>
     /// Parses <paramref name="input"/> and looks up, for each term, the models referenced by catalogs
@@ -116,14 +122,14 @@ public sealed class ModelSearch
 
     private static bool MatchesTermWithoutReferencedModels(TermMatch term, Model model)
     {
-        return term.CatalogModelNames.Contains(model.Name)
-            || term.Term.Variants.Any(variant =>
+        return term.Term.Variants.Any(variant =>
                 ContainsIgnoringCase(model.Name, variant)
                 || ContainsIgnoringCase(model.Version, variant)
                 || ContainsIgnoringCase(model.File, variant)
                 || ContainsIgnoringCase(model.Title, variant)
                 || ContainsIgnoringCase(model.ShortDescription, variant)
-                || model.Tags.Any(tag => tag.Equals(variant, StringComparison.OrdinalIgnoreCase)));
+                || model.Tags.Any(tag => tag.Equals(variant, StringComparison.OrdinalIgnoreCase)))
+            || term.CatalogModelNames.Contains(model.Name);
     }
 
     private static bool ContainsIgnoringCase(string? text, string value)

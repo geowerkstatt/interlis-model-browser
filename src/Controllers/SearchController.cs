@@ -21,7 +21,7 @@ public class SearchController : ControllerBase
 
     /// <summary>
     /// Search the Model Repositories for Models that match every term of the <paramref name="query"/>
-    /// in their Name, Version, File path, Title, short description, Tags or referenced models. If a term matches
+    /// in their Name, Version, File path, Title, short description, Tags or referenced models (as a whole value). If a term matches
     /// the identifier or title of a catalog, the models it references count as matches for that term.
     /// Search results can be limited by additionally supplying one or multiple filter parameters:
     /// <paramref name="repositoryNames"/>, <paramref name="issuers"/>, <paramref name="schemaLanguages"/>, <paramref name="dependsOnModels"/>, <paramref name="publishedFrom"/>, <paramref name="publishedTo"/>.
@@ -150,6 +150,11 @@ public class SearchController : ControllerBase
         }
 
         var search = await ModelSearch.CreateAsync(context, trimmedQuery, cancellationToken).ConfigureAwait(false);
+        if (!search.HasTerms)
+        {
+            return Enumerable.Empty<string>();
+        }
+
         var repositories = await SearchRepositories(search, issuers, schemaLanguages, dependsOnModels, cancellationToken: cancellationToken).ConfigureAwait(false);
         RemoveModelsOutside(repositoryNames, repositories.Values);
 

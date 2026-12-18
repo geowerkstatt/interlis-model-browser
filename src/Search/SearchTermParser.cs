@@ -47,8 +47,8 @@ public static partial class SearchTermParser
             .ToList();
     }
 
-    // The variants keep a lowercase umlaut, so a title like "Gewässer" matches without
-    // relying on the database folding the case of non-ASCII letters.
+    // The umlaut variant is written with a lowercase umlaut, so a typed "Gewaesser" matches "Gewässer"
+    // without relying on the database folding the case of non-ASCII letters.
     private static List<string> GetSpellingVariants(string text)
     {
         var withDigraphs = UmlautSpellings.Aggregate(text, (current, spelling) =>
