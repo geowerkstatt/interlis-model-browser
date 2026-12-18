@@ -15,6 +15,7 @@ import TitleIcon from "@mui/icons-material/Title";
 import { SchemaLanguages } from "./SchemaLanguages";
 import { useTranslation } from "react-i18next";
 import { useLoadSearchResults, useModel } from "../queries";
+import { fontFamily } from "../theme/tokens";
 import { readFilters } from "./FilterValues";
 import { SearchParams, startSearch } from "./SearchParams";
 
@@ -52,59 +53,59 @@ export function Detail() {
   };
 
   return (
-    <Box sx={{ mt: 10 }}>
+    <Box sx={{ mt: 20 }}>
       <Button variant="outlined" onClick={toSearch} startIcon={<ArrowBackIosIcon />}>
         {comesFromSearch ? t("back-to-search") : t("to-search")}
       </Button>
       {isLoading && (
-        <Box sx={{ mt: 10 }}>
+        <Box sx={{ mt: 20 }}>
           <CircularProgress />
         </Box>
       )}
       {!model && !isLoading && (
-        <Typography variant="h6" sx={{ mt: 5 }}>
+        <Typography variant="h6" sx={{ mt: 10 }}>
           {t("invalid-model-url")}
         </Typography>
       )}
       {model && (
         <>
           <Stack direction="row" sx={{ alignItems: "flex-end", flexWrap: "wrap", color: "text.secondary" }}>
-            <Typography variant="h4" sx={{ mt: 5 }}>
+            <Typography variant="h4" sx={{ mt: 10 }}>
               {model?.name}
             </Typography>
-            <Box>{model.tags && model.tags.map((tag) => <Chip key={tag} sx={{ margin: 1 }} label={tag} />)}</Box>
+            <Box>{model.tags && model.tags.map((tag) => <Chip key={tag} sx={{ margin: 2 }} label={tag} />)}</Box>
           </Stack>
           <Stack direction="column" sx={{ alignItems: "flex-start", color: "text.secondary" }}>
             {!!model.title && (
-              <Box sx={{ ml: 1, mt: 1 }}>
-                <TitleIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+              <Box sx={{ ml: 2, mt: 2 }}>
+                <TitleIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                 {t("title")}: {model.title}
               </Box>
             )}
-            <Box sx={{ ml: 1, mt: 1 }}>
-              <SellIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+            <Box sx={{ ml: 2, mt: 2 }}>
+              <SellIcon sx={{ marginBottom: -1, marginRight: 1 }} />
               {t("schema-language")}: {SchemaLanguages[model.schemaLanguage]}
             </Box>
-            <Box sx={{ ml: 1, mt: 1 }}>
-              <CloudQueueIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+            <Box sx={{ ml: 2, mt: 2 }}>
+              <CloudQueueIcon sx={{ marginBottom: -1, marginRight: 1 }} />
               {t("model-repository")}: {model.modelRepository.title + " [" + model.modelRepository.name + "]"}
             </Box>
-            <Box sx={{ ml: 1, mt: 1 }}>
-              <FlagIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+            <Box sx={{ ml: 2, mt: 2 }}>
+              <FlagIcon sx={{ marginBottom: -1, marginRight: 1 }} />
               {t("latest-version")}: {model.version}
             </Box>
-            <Box sx={{ ml: 1, mt: 1 }}>
-              <EditIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+            <Box sx={{ ml: 2, mt: 2 }}>
+              <EditIcon sx={{ marginBottom: -1, marginRight: 1 }} />
               {t("issuer")}: {model.issuer}
             </Box>
             {model.publishingDate && (
-              <Box sx={{ ml: 1, mt: 1 }}>
-                <RestoreIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+              <Box sx={{ ml: 2, mt: 2 }}>
+                <RestoreIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                 {t("last-updated")}: {new Date(model.publishingDate).toLocaleDateString()}
               </Box>
             )}
-            <Box sx={{ ml: 1, mt: 1 }}>
-              <InsertDriveFileIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+            <Box sx={{ ml: 2, mt: 2 }}>
+              <InsertDriveFileIcon sx={{ marginBottom: -1, marginRight: 1 }} />
               {t("file")}:{" "}
               {model.uri ? (
                 <a href={model.uri} target="_blank" rel="noreferrer">
@@ -115,14 +116,14 @@ export function Detail() {
               )}
             </Box>
             {model.dependsOnModel?.length > 0 && (
-              <Box sx={{ ml: 1, mt: 1 }}>
-                <HubIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+              <Box sx={{ ml: 2, mt: 2 }}>
+                <HubIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                 {t("referenced-models")}:
                 {model.dependsOnModel &&
                   model.dependsOnModel.map((m) => (
                     <Chip
                       onClick={() => linkToModelOrSearch(m)}
-                      sx={{ marginLeft: 1, marginBottom: 1 }}
+                      sx={{ marginLeft: 2, marginBottom: 2 }}
                       key={m}
                       label={m}
                       variant="outlined"
@@ -131,8 +132,8 @@ export function Detail() {
               </Box>
             )}
             {model.catalogueFiles?.length > 0 && (
-              <Box sx={{ ml: 1, mt: 1 }}>
-                <AutoStoriesIcon sx={{ mb: -0.5, mr: 0.5 }} />
+              <Box sx={{ ml: 2, mt: 2 }}>
+                <AutoStoriesIcon sx={{ mb: -1, mr: 1 }} />
                 {t("catalogue-files")}:{" "}
                 {model.catalogueFiles &&
                   model.catalogueFiles
@@ -142,8 +143,8 @@ export function Detail() {
                         a.localeCompare(b, undefined, { sensitivity: "base" }),
                     )
                     .map((f) => (
-                      <Box key={f} sx={{ ml: 4 }}>
-                        <Typography variant="body" sx={{ mr: 1, fontSize: 14 }}>
+                      <Box key={f} sx={{ ml: 8 }}>
+                        <Typography variant="body" sx={{ mr: 2, fontSize: 14 }}>
                           <a href={f} target="_blank" rel="noreferrer">
                             {f}
                           </a>
@@ -153,30 +154,30 @@ export function Detail() {
               </Box>
             )}
             {model.technicalContact && (
-              <Box sx={{ ml: 1, mt: 1 }}>
-                <MailIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+              <Box sx={{ ml: 2, mt: 2 }}>
+                <MailIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                 <a href={model.technicalContact} target="_blank" rel="noreferrer">
                   {t("technical-contact")}
                 </a>
               </Box>
             )}
             {model.furtherInformation && (
-              <Box sx={{ ml: 1, mt: 1 }}>
-                <InfoIcon sx={{ marginBottom: -0.5, marginRight: 0.5 }} />
+              <Box sx={{ ml: 2, mt: 2 }}>
+                <InfoIcon sx={{ marginBottom: -1, marginRight: 1 }} />
                 <a href={model.furtherInformation} target="_blank" rel="noreferrer">
                   {t("more-information")}
                 </a>
               </Box>
             )}
             <TextField
-              sx={{ bgcolor: "action.hover", marginTop: 5, marginBottom: 5 }}
+              sx={{ bgcolor: "action.hover", marginTop: 10, marginBottom: 10 }}
               variant="outlined"
               multiline
               rows={12}
               fullWidth
               label={t("model-preview")}
               slotProps={{
-                htmlInput: { style: { fontSize: 12, fontFamily: "'Courier New', monospace" } },
+                htmlInput: { style: { fontSize: 12, fontFamily: fontFamily.mono } },
                 inputLabel: { style: { fontSize: 22 } },
                 input: { readOnly: true, style: { fontSize: 22 } },
               }}

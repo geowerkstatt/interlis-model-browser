@@ -58,7 +58,7 @@ export function Home() {
   return (
     <Box name="home">
       <form onSubmit={onSubmit} name="search-form">
-        <Stack direction="row" sx={{ mt: 20, justifyContent: "space-between", alignItems: "stretch" }}>
+        <Stack direction="row" sx={{ mt: 40, justifyContent: "space-between", alignItems: "stretch" }}>
           <Autocomplete
             freeSolo
             inputValue={inputText}
@@ -124,7 +124,7 @@ export function Home() {
         </Stack>
       </form>
       {searchResults.isLoading && (
-        <Box sx={{ mt: 10 }}>
+        <Box sx={{ mt: 20 }}>
           <CircularProgress />
         </Box>
       )}

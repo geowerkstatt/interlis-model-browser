@@ -83,7 +83,7 @@ export function EmbedDialog(props) {
       <DialogTitle>{t("generate-embed-tag")}</DialogTitle>
       <DialogContent>
         <DialogContentText>{t("generate-embed-tag-instructions")}</DialogContentText>
-        <Stack direction="row" sx={{ mt: 5, mb: 5, justifyContent: "flex-start", alignItems: "flex-end" }}>
+        <Stack direction="row" sx={{ mt: 10, mb: 10, justifyContent: "flex-start", alignItems: "flex-end" }}>
           <TextField
             margin="dense"
             onChange={(e) => setWidth(e.target.value)}
@@ -92,7 +92,7 @@ export function EmbedDialog(props) {
             }}
             value={width}
             label={t("width")}
-            sx={{ marginRight: 5 }}
+            sx={{ marginRight: 10 }}
             type="number"
             variant="standard"
           />
@@ -104,7 +104,7 @@ export function EmbedDialog(props) {
             }}
             value={height}
             label={t("height")}
-            sx={{ marginRight: 5 }}
+            sx={{ marginRight: 10 }}
             type="number"
             variant="standard"
           />
@@ -129,7 +129,7 @@ export function EmbedDialog(props) {
           <AccordionDetails>
             <DialogContentText>{t("additional-optional-filter-criteria-instructions")}</DialogContentText>
 
-            <Stack direction="row" sx={{ mt: 5, alignItems: "flex-end" }}>
+            <Stack direction="row" sx={{ mt: 10, alignItems: "flex-end" }}>
               <FormControl fullWidth>
                 <TextField
                   select
@@ -150,7 +150,7 @@ export function EmbedDialog(props) {
                 </TextField>
               </FormControl>
             </Stack>
-            <DialogContentText sx={{ mt: 5 }}>{t("comma-seperated-filter-criteria-instructions")}</DialogContentText>
+            <DialogContentText sx={{ mt: 10 }}>{t("comma-seperated-filter-criteria-instructions")}</DialogContentText>
 
             <TextField
               margin="dense"
@@ -159,7 +159,7 @@ export function EmbedDialog(props) {
               value={repositoryNames}
               label={t("model-repositories")}
               placeholder="models.geo.admin.ch,models.so.ch, ..."
-              sx={{ marginRight: 5 }}
+              sx={{ marginRight: 10 }}
               type="text"
               variant="standard"
             />
@@ -170,7 +170,7 @@ export function EmbedDialog(props) {
               value={issuers}
               label={t("issuers")}
               placeholder="http://www.interlis.ch/models,http://www.geo.admin.ch, ..."
-              sx={{ marginRight: 5 }}
+              sx={{ marginRight: 10 }}
               type="text"
               variant="standard"
             />
@@ -181,7 +181,7 @@ export function EmbedDialog(props) {
               value={dependsOnModels}
               placeholder="CHAdminCodes_V2.ch,Dictionaries_V2, ..."
               label={t("referenced-models")}
-              sx={{ marginRight: 5 }}
+              sx={{ marginRight: 10 }}
               type="text"
               variant="standard"
             />
@@ -195,7 +195,7 @@ export function EmbedDialog(props) {
           <Stack key={element} direction="row" sx={{ alignItems: "flex-end" }}>
             <TextField
               value={tag}
-              sx={{ bgcolor: "action.hover", marginTop: 5 }}
+              sx={{ bgcolor: "action.hover", marginTop: 10 }}
               type="text"
               fullWidth
               variant="outlined"

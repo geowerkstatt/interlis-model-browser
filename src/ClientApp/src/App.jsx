@@ -3,7 +3,7 @@ import { Routes, Route } from "react-router";
 import { Layout } from "./components/Layout";
 import { Home } from "./components/Home";
 import { Detail } from "./components/Detail";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import "dayjs/locale/de-ch";
@@ -14,12 +14,13 @@ import { deDE as dataGridDeDE, frFR as dataGridFrFR, itIT as dataGridItIT } from
 import { deDE as datePickerDeDE, frFR as datePickerFrFR, itIT as datePickerItIT } from "@mui/x-date-pickers/locales";
 import { useTranslation } from "react-i18next";
 import CssBaseline from "@mui/material/CssBaseline";
-import "@fontsource/roboto/300.css";
-import "@fontsource/roboto/400.css";
-import "@fontsource/roboto/500.css";
-import "@fontsource/roboto/700.css";
-
-import "./custom.css";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
+import { createAppTheme } from "./theme/theme";
 
 const locales = {
   de: {
@@ -47,15 +48,7 @@ export default function App() {
 
   const theme = useMemo(
     () =>
-      createTheme(
-        {
-          palette: {
-            primary: {
-              main: "#007CC3",
-              contrastText: "#fff",
-            },
-          },
-        },
+      createAppTheme(
         locales[i18n.language].muiCore,
         locales[i18n.language].dataGrid,
         locales[i18n.language].datePicker,

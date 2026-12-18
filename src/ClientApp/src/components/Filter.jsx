@@ -120,8 +120,8 @@ export function Filter({ models, repositoryTree, onClose }) {
   );
 
   return (
-    <Paper sx={{ padding: 3, marginTop: 2, bgcolor: "action.hover" }}>
-      <Stack direction="row" sx={{ mb: 5, alignItems: "flex-start", justifyContent: "flex-start" }}>
+    <Paper sx={{ padding: 6, marginTop: 4, bgcolor: "action.hover" }}>
+      <Stack direction="row" sx={{ mb: 10, alignItems: "flex-start", justifyContent: "flex-start" }}>
         {hasResultFilter(searchParams) && (
           <Button onClick={reset} variant="text">
             {t("reset")}
@@ -132,10 +132,10 @@ export function Filter({ models, repositoryTree, onClose }) {
           <CloseIcon />
         </IconButton>
       </Stack>
-      <Stack direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+      <Stack direction="row" spacing={4} sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
         <Box>
           <Typography variant="h6"> {t("model-repositories")}</Typography>
-          <SimpleTreeView sx={{ marginLeft: -2 }} expandedItems={allNames(repositoryTree)}>
+          <SimpleTreeView sx={{ marginLeft: -4 }} expandedItems={allNames(repositoryTree)}>
             {renderTree(repositoryTree)}
           </SimpleTreeView>
         </Box>
@@ -178,7 +178,7 @@ export function Filter({ models, repositoryTree, onClose }) {
             />
           </FormGroup>
         )}
-        <Typography variant="h6" sx={{ mt: 8 }}>
+        <Typography variant="h6" sx={{ mt: 16 }}>
           {t("referenced-models")}
         </Typography>
         <Autocomplete
@@ -194,10 +194,10 @@ export function Filter({ models, repositoryTree, onClose }) {
             <TextField {...params} type="text" variant="standard" placeholder={t("model-name")} />
           )}
         />
-        <Typography variant="h6" sx={{ mt: 8 }}>
+        <Typography variant="h6" sx={{ mt: 16 }}>
           {t("last-updated")}
         </Typography>
-        <Stack direction="row" spacing={2} sx={{ alignItems: "baseline" }}>
+        <Stack direction="row" spacing={4} sx={{ alignItems: "baseline" }}>
           <Typography>{t("from")}</Typography>
           {dateField(ResultFilterParams.UpdatedFrom)}
           <Typography>{t("to")}</Typography>
@@ -232,7 +232,7 @@ function OptionGroup({ options, excluded, label = (option) => option, onChange, 
       </FormGroup>
       <Box sx={listSx}>
         {options.map((option) => (
-          <FormGroup sx={{ marginLeft: 2 }} key={option}>
+          <FormGroup sx={{ marginLeft: 4 }} key={option}>
             <FormControlLabel
               control={
                 <Checkbox
