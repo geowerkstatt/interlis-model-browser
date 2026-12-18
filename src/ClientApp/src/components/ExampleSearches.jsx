@@ -18,7 +18,6 @@ export function ExampleSearches({ onSearch }) {
       useFlexGap
       sx={{ flexWrap: "wrap", justifyContent: "center", alignItems: "center" }}
     >
-      {/* text.secondary rather than the designed text.subtle: on the survey grid's lines text.subtle falls below 4.5:1. */}
       <Typography id={labelId} variant="caption" sx={{ color: "text.secondary" }}>
         {t("examples")}
       </Typography>
