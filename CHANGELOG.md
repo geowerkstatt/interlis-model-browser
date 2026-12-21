@@ -14,7 +14,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - The button that generates the embed code can be reached and opened with the keyboard and has a name for screen readers. The language menu on the app bar has a name for screen readers too, and its arrow is clearly visible on the navy bar.
-- Screen readers announce the search button in the language of the interface ("Suchen", "Recherche", "Cerca") instead of the English "search".
+- Screen readers announce the search button in the language of the interface ("Suchen", "Rechercher", "Cerca") instead of the English "search".
 
 ## v1.0.205 - 2026-12-18
 
