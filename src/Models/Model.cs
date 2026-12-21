@@ -41,6 +41,9 @@ public class Model
     /// </summary>
     public InterlisFile FileContent { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the model was found only because one of its referenced models matched the search.
+    /// </summary>
     [NotMapped]
     public bool? IsDependOnModelResult { get; set; } = false;
 
