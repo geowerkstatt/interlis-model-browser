@@ -1,5 +1,5 @@
 /** The search field, an MUI Autocomplete. */
-export const searchInput = (page) => page.getByRole("combobox", { name: "Nach INTERLIS Modellen suchen" });
+export const searchInput = (page) => page.getByRole("combobox", { name: "Nach INTERLIS-Modellen suchen" });
 
 /** The button that submits the search; its accessible name is its translated text, "Suchen" in German. */
 export const searchButton = (page) => page.getByRole("search").locator('button[type="submit"]');

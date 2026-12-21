@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import { modelLinks, openFilter, resultCount, searchFor } from "./support/ui.js";
 
@@ -36,6 +37,22 @@ test("offers the schema languages, issuers and repositories of the results, all 
     await expect(checkbox(page, option)).toBeChecked();
   }
   await expect(checkbox(page, "INTERLIS 2.2")).toHaveCount(0);
+});
+
+test("lists sibling repositories alphabetically by the host name it shows (#246)", async ({ page }) => {
+  // The ilisite names sort the other way round: "geo.admin.ch" before "so.ch".
+  const [geoAdmin] = searchResult.subsidiarySites;
+  const [solothurn] = geoAdmin.subsidiarySites;
+  const siblings = { ...searchResult, subsidiarySites: [{ ...geoAdmin, subsidiarySites: [] }, solothurn] };
+  await mockApi(page, { search: () => ({ json: siblings }) });
+  await page.goto("/?query=Wasser");
+  await openFilter(page);
+
+  const repositories = page.getByRole("tree").getByRole("checkbox");
+  await expect(repositories).toHaveCount(3);
+  await expect(repositories.nth(0)).toHaveAccessibleName("models.interlis.ch");
+  await expect(repositories.nth(1)).toHaveAccessibleName("geo.so.ch");
+  await expect(repositories.nth(2)).toHaveAccessibleName("models.geo.admin.ch");
 });
 
 test("applies a filter as soon as it changes and puts it into the URL", async ({ page }) => {
@@ -113,14 +130,14 @@ test("filters by publishing date", async ({ page }) => {
 });
 
 test("hides the results found through referenced models", async ({ page }) => {
-  await page.getByLabel("Resultate die sich auf referenzierte Modelle beziehen ausblenden").check();
+  await page.getByLabel("Resultate, die sich auf referenzierte Modelle beziehen, ausblenden").check();
 
   await expect(resultCount(page)).toHaveText("10 Modelle gefunden");
 });
 
 test("hides the results found through referenced models together with another filter", async ({ page }) => {
   await checkbox(page, "INTERLIS 1").uncheck();
-  await page.getByLabel("Resultate die sich auf referenzierte Modelle beziehen ausblenden").check();
+  await page.getByLabel("Resultate, die sich auf referenzierte Modelle beziehen, ausblenden").check();
 
   // 12 models without Grundwasser_V1_1 (INTERLIS 1), Hydrologie_V1 and SO_Naturgefahren_V1 (dependsOnModel results).
   await expect(resultCount(page)).toHaveText("9 Modelle gefunden");
