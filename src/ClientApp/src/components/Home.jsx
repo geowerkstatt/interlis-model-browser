@@ -25,7 +25,19 @@ const homeLayout = { justifyContent: "center", alignItems: "center", pt: 8, pb: 
 const fieldLayout = { width: "100%", alignSelf: "center", position: "relative", zIndex: 1 };
 const homeFieldLayout = { ...fieldLayout, maxWidth: 800, mt: 10, mb: 5 };
 const resultsFieldLayout = { ...fieldLayout, maxWidth: "100%" };
-const resultsLayout = { display: "flex", flexDirection: "column" };
+// Results that scroll into view, for example on keyboard focus, stop below the stuck search band. This is a margin of the
+// results, not a scroll padding of the page: with one, the page would count the band as covered and scroll on every
+// keystroke and every focus inside it, to uncover a field that stays where it is.
+const resultsLayout = ({ breakpoints, stickySearch: { media, scrollMargin } }) => ({
+  display: "flex",
+  flexDirection: "column",
+  [media]: {
+    "& *": {
+      scrollMarginTop: `${scrollMargin.xs}px`,
+      [breakpoints.up("sm")]: { scrollMarginTop: `${scrollMargin.sm}px` },
+    },
+  },
+});
 
 /** Whether the search parameters show the home page: they have no search term, also not an empty one. */
 const showsHome = (searchParams) => searchParams.get(SearchParams.Query) === null;

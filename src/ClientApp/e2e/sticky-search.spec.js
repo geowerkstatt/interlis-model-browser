@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { md5Of, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
-import { homeLink, homeTitle, resultCount, searchInput } from "./support/ui.js";
+import { homeLink, homeTitle, modelLinks, resultCount, searchInput } from "./support/ui.js";
 
 // The page is 1280 x 720 unless a test says otherwise: the app bar is 64 px tall, and the search band, once it sticks,
 // holds the 64 px field with 16 px above and below it (12 px on phones).
@@ -88,7 +88,7 @@ test("lets the search field scroll away in windows less than 500 px tall", async
 
   expect((await rect(page.getByRole("search"))).bottom).toBeLessThan(0);
   await expect(searchBand(page)).toHaveCSS("border-image-source", "none");
-  expect((await rootStyle(page)).scrollPaddingTop).toBe("auto");
+  await expect(resultCount(page)).toHaveCSS("scroll-margin-top", "0px");
 
   await page.setViewportSize({ width: 1280, height: 500 });
   await expect.poll(async () => (await rect(page.getByRole("search"))).top).toBe(16);
@@ -107,13 +107,18 @@ test("sticks nothing on the home page and the detail page", async ({ page }) => 
   expect(await rootStyle(page)).toEqual({ scrollbarGutter: "auto", scrollPaddingTop: "auto" });
 });
 
-test("keeps room for the scrollbar on the results page and scrolls focus out from under the band", async ({ page }) => {
+test("keeps room for the scrollbar on the results page and scrolls results into view below the band", async ({
+  page,
+}) => {
   await mockApi(page);
   await page.goto("/?query=Wasser");
   await expect(resultCount(page)).toBeVisible();
 
-  // The stuck band is 96 px tall; focus scrolled into view stops 8 px below it.
-  expect(await rootStyle(page)).toEqual({ scrollbarGutter: "stable", scrollPaddingTop: "104px" });
+  // The stuck band is 96 px tall; results scrolled into view stop 8 px below it. The band itself is never covered, so
+  // the page has no scroll padding.
+  expect(await rootStyle(page)).toEqual({ scrollbarGutter: "stable", scrollPaddingTop: "auto" });
+  await expect(resultCount(page)).toHaveCSS("scroll-margin-top", "104px");
+  await expect(modelLinks(page).first()).toHaveCSS("scroll-margin-top", "104px");
 });
 
 test("never hides the keyboard focus under the band when tabbing back through the results", async ({ page }) => {
@@ -124,15 +129,37 @@ test("never hides the keyboard focus under the band when tabbing back through th
   await expect(searchBand(page)).toHaveAttribute("data-stuck");
 
   let steps = 0;
+  let scrolledTo = await scrollY(page);
   while (!(await searchBand(page).evaluate((band) => band.contains(document.activeElement)))) {
     const bandBottom = (await rect(searchBand(page))).bottom;
     const focused = await page.evaluate(() => document.activeElement.getBoundingClientRect().toJSON());
     expect(focused.top).toBeGreaterThanOrEqual(bandBottom);
+    scrolledTo = await scrollY(page);
     await page.keyboard.press("Shift+Tab");
     steps += 1;
     expect(steps).toBeLessThan(60);
   }
   expect(steps).toBeGreaterThan(10);
+  // The band is in view wherever the page is, so focus entering it leaves the page where it is.
+  expect(await scrollY(page)).toBe(scrolledTo);
+});
+
+test("keeps the page where it is while typing into the stuck field", async ({ page }) => {
+  await mockApi(page, { suggest: () => ({ json: ["Wasser", "Wasserbau"] }) });
+  await page.goto("/?query=Wasser");
+  await expect(resultCount(page)).toBeVisible();
+  await scrollTo(page, 600);
+  await searchInput(page).evaluate((input) => {
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  });
+
+  for (const key of "bau") {
+    await page.keyboard.type(key);
+    await expect(searchInput(page)).toHaveValue(new RegExp(`${key}$`));
+    expect(await scrollY(page)).toBe(600);
+  }
+  await expect(searchBand(page)).toHaveAttribute("data-stuck");
 });
 
 test("starts a new search from the stuck field at the top of the page", async ({ page }) => {
