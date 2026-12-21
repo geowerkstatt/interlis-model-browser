@@ -259,7 +259,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
     <Box sx={{ pb: 16 }}>
       {announcer && createPortal(announcement, announcer)}
       {isLoading ? (
-        <Box sx={{ mt: 20 }}>
+        <Box sx={{ mt: 20, display: "flex", justifyContent: "center" }}>
           <CircularProgress aria-label={t("searching")} />
         </Box>
       ) : (
