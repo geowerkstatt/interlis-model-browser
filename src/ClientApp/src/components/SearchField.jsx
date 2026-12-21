@@ -6,16 +6,16 @@ import SearchRounded from "@mui/icons-material/SearchRounded";
 import { useTranslation } from "react-i18next";
 
 /**
- * The search form: a text field with the reset and search buttons inside it and model names suggested below it. The
+ * The search form: a text field with the clear and search buttons inside it and model names suggested below it. The
  * theme styles it as <Autocomplete size="large">. It takes the width of its container. The home page and the results
  * show the same element at different widths, so it stays mounted while the page changes between them.
  *
  * `text` is what the field shows; `onTextChange` gets what the user types. `onSearch` gets the term to search for,
- * from the search button, the Enter key or a chosen suggestion. The reset button shows while `showReset` is true and
- * calls `onReset`. `ref` gets `focus()`, which puts the keyboard focus into the field, for controls that disappear when
+ * from the search button, the Enter key or a chosen suggestion. The clear button shows while `showClear` is true and
+ * calls `onClear`. `ref` gets `focus()`, which puts the keyboard focus into the field, for controls that disappear when
  * the page changes.
  */
-export function SearchField({ text, suggestions, showReset, onTextChange, onSearch, onReset, ref }) {
+export function SearchField({ text, suggestions, showClear, onTextChange, onSearch, onClear, ref }) {
   const { t } = useTranslation("common");
   const inputRef = useRef(null);
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
@@ -25,9 +25,9 @@ export function SearchField({ text, suggestions, showReset, onTextChange, onSear
     onSearch(text);
   };
 
-  // The reset button disappears with the search, so the focus moves on to the field rather than getting lost.
-  const reset = () => {
-    onReset();
+  // The clear button disappears with the text, so the focus moves on to the field rather than getting lost.
+  const clear = () => {
+    onClear();
     inputRef.current?.focus();
   };
 
@@ -76,9 +76,9 @@ export function SearchField({ text, suggestions, showReset, onTextChange, onSear
                 ),
                 endAdornment: (
                   <>
-                    {showReset && (
-                      <Tooltip title={t("reset-search")}>
-                        <IconButton onClick={reset}>
+                    {showClear && (
+                      <Tooltip title={t("clear-search-text")}>
+                        <IconButton onClick={clear}>
                           <CloseRounded />
                         </IconButton>
                       </Tooltip>

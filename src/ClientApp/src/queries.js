@@ -49,8 +49,8 @@ export function useSearchResults(query, filters) {
     ...searchResultsQuery(query, filters),
     enabled: isSearching,
     initialData: isSearching ? undefined : null,
-    // The placeholder is the data of the last query that had any. Without a search that is null, so a search after
-    // the reset shows as loading instead of bringing back the results the reset removed.
+    // The placeholder is the data of the last query that had any. Without a search that is null, so a search from the
+    // home page shows as loading instead of bringing back the results left on the way there.
     placeholderData: (previousData) => previousData ?? undefined,
   });
 }

@@ -1,6 +1,7 @@
 import { Box, Container } from "@mui/material";
 import { AppHeader } from "./AppHeader";
 import { AppFooter } from "./AppFooter";
+import { HomeLinkProvider } from "./HomeLink";
 
 /**
  * The frame of every page: the app bar, the page content in the 1200 px page container (1152 px of content between
@@ -12,15 +13,17 @@ import { AppFooter } from "./AppFooter";
  */
 export function Layout({ children }) {
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100dvh" }}>
-      <AppHeader />
-      <Box
-        component="main"
-        sx={{ flexGrow: 1, display: "flex", flexDirection: "column", position: "relative", isolation: "isolate" }}
-      >
-        <Container sx={{ flexGrow: 1, display: "flex", flexDirection: "column" }}>{children}</Container>
+    <HomeLinkProvider>
+      <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100dvh" }}>
+        <AppHeader />
+        <Box
+          component="main"
+          sx={{ flexGrow: 1, display: "flex", flexDirection: "column", position: "relative", isolation: "isolate" }}
+        >
+          <Container sx={{ flexGrow: 1, display: "flex", flexDirection: "column" }}>{children}</Container>
+        </Box>
+        <AppFooter />
       </Box>
-      <AppFooter />
-    </Box>
+    </HomeLinkProvider>
   );
 }

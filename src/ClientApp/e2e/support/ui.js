@@ -4,6 +4,12 @@ export const searchInput = (page) => page.getByRole("combobox", { name: "Nach IN
 /** The button that submits the search; its accessible name is its translated text, "Suchen" in German. */
 export const searchButton = (page) => page.getByRole("search").locator('button[type="submit"]');
 
+/** The button inside the search field that clears the typed text. */
+export const clearButton = (page) => page.getByRole("button", { name: "Eingabe löschen" });
+
+/** The app name on the app bar, a link to the home page. */
+export const homeLink = (page) => page.getByRole("banner").getByRole("link", { name: "INTERLIS Model Browser" });
+
 /** The heading of the home page, which shows while no search is made. */
 export const homeTitle = (page) => page.getByRole("heading", { level: 1, name: "INTERLIS-Modelle finden" });
 

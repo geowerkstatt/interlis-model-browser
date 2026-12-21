@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
-import { modelLinks, resultCount, searchFor, searchInput } from "./support/ui.js";
+import { clearButton, homeLink, modelLinks, resultCount, searchFor, searchInput } from "./support/ui.js";
 
 // Exact name match first, then direct matches before dependsOnModel matches, each newest first.
 const firstPage = [
@@ -164,20 +164,30 @@ test("does not try a search again that the server rejected as a bad request", as
   expect(requests.search).toHaveLength(1);
 });
 
-test("clears the query, the results and the URL with the reset button", async ({ page }) => {
-  await mockApi(page);
+test("clears only the text with the clear button, the search and its results stay", async ({ page }) => {
+  const requests = await mockApi(page);
   await page.goto("/");
   await searchFor(page, "Wasser");
-  await expect(resultCount(page)).toBeVisible();
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
 
-  await page.getByRole("button", { name: "Suche zurücksetzen" }).click();
+  await clearButton(page).click();
 
   await expect(searchInput(page)).toHaveValue("");
-  await expect(resultCount(page)).toHaveCount(0);
-  await expect(page).not.toHaveURL(/query=/);
+  await expect(searchInput(page)).toBeFocused();
+  await expect(clearButton(page)).toHaveCount(0);
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+  await expect(page).toHaveURL(/\/\?query=Wasser$/);
+
+  // The empty field searches for all models.
+  await searchInput(page).press("Enter");
+  await expect(page).toHaveURL(/\/\?query=$/);
+  await expect.poll(() => requests.search.at(-1).get("query")).toBe("");
+
+  await page.goBack();
+  await expect(searchInput(page)).toHaveValue("Wasser");
 });
 
-test("shows none of the reset results while the next search loads", async ({ page }) => {
+test("shows none of the results left on the way home while the next search loads", async ({ page }) => {
   let releaseResponse;
   const responseHeld = new Promise((resolve) => (releaseResponse = resolve));
   await mockApi(page, {
@@ -191,7 +201,7 @@ test("shows none of the reset results while the next search loads", async ({ pag
   await page.goto("/");
   await searchFor(page, "Wasser");
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
-  await page.getByRole("button", { name: "Suche zurücksetzen" }).click();
+  await homeLink(page).click();
 
   await searchFor(page, "Boden");
 

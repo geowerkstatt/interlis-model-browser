@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mockApi.js";
-import { homeTitle, resultCount, searchButton, searchFor, searchInput } from "./support/ui.js";
+import { md5Of } from "./fixtures/searchResult.js";
+import { clearButton, homeLink, homeTitle, resultCount, searchButton, searchFor, searchInput } from "./support/ui.js";
 
 // The other specs run with reduced motion, so they see the final state at once.
 test.use({ reducedMotion: "no-preference" });
-
-const resetButton = (page) => page.getByRole("button", { name: "Suche zurücksetzen" });
 
 /** The number of animations the app runs through the Web Animations API, unlike CSS transitions of MUI. */
 const scriptAnimationCount = (page) =>
@@ -132,7 +131,7 @@ test("moves and narrows the search field from the results back to the home page"
   const resultsButton = await rect(searchButton(page));
   await holdAnimations(page);
 
-  await resetButton(page).click();
+  await homeLink(page).click();
 
   expect(await fieldKeyframes(page)).toEqual([
     { transform: expect.stringMatching(/^translate\(/), maxWidth: "1152px" },
@@ -154,9 +153,36 @@ test("moves and narrows the search field from the results back to the home page"
   await expect.poll(() => scriptAnimationCount(page)).toBe(0);
   await expect(homeTitle(page)).toBeVisible();
   await expect(page.getByRole("search")).toHaveCount(1);
-  await expect(searchInput(page)).toBeFocused();
+  await expect(searchInput(page)).toHaveValue("");
   expect((await rect(page.getByRole("search"))).width).toBe(800);
   await expect(page.getByText(/Modelle gefunden$/)).toHaveCount(0);
+});
+
+test("keeps the page as it is when the text is cleared", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/?query=Wasser");
+  await expect(resultCount(page)).toBeVisible();
+  const before = await rect(page.getByRole("search"));
+  await holdAnimations(page);
+
+  await clearButton(page).click();
+
+  await expect(searchInput(page)).toHaveValue("");
+  expect(await scriptAnimationCount(page)).toBe(0);
+  expect(await rect(page.getByRole("search"))).toEqual(before);
+  await expect(resultCount(page)).toBeVisible();
+});
+
+test("shows the home page at once from a model's details", async ({ page }) => {
+  await mockApi(page);
+  await page.goto(`/detail/${md5Of(1)}/Wasser?query=Wasser`);
+  await expect(page.getByRole("heading", { name: "Wasser", exact: true })).toBeVisible();
+  await holdAnimations(page);
+
+  await homeLink(page).click();
+
+  await expect(homeTitle(page)).toBeVisible();
+  expect(await scriptAnimationCount(page)).toBe(0);
 });
 
 test.describe("on a phone", () => {
@@ -178,7 +204,7 @@ test.describe("on a phone", () => {
     await expect.poll(() => scriptAnimationCount(page)).toBe(0);
 
     await holdAnimations(page);
-    await resetButton(page).click();
+    await homeLink(page).click();
     for (const time of [0, 600]) {
       await moveAnimationsTo(page, time);
       expect(await horizontalOverflow(page)).toBe(0);
@@ -217,7 +243,7 @@ test("switches at once for readers who ask for reduced motion", async ({ page })
   await expect(resultCount(page)).toBeVisible();
   expect(await scriptAnimationCount(page)).toBe(0);
 
-  await resetButton(page).click();
+  await homeLink(page).click();
   await expect(homeTitle(page)).toBeVisible();
   expect(await scriptAnimationCount(page)).toBe(0);
 });
@@ -229,7 +255,7 @@ test("shows a shared link, back and forward at once", async ({ page }) => {
   await expect(resultCount(page)).toBeVisible();
   expect(await scriptAnimationCount(page)).toBe(0);
 
-  await resetButton(page).click();
+  await homeLink(page).click();
   await expect(homeTitle(page)).toBeVisible();
   await expect.poll(() => scriptAnimationCount(page)).toBe(0);
   await holdAnimations(page);
@@ -243,7 +269,7 @@ test("shows a shared link, back and forward at once", async ({ page }) => {
   expect(await scriptAnimationCount(page)).toBe(0);
 });
 
-test("goes back from where the field is when the search is reset during the motion", async ({ page }) => {
+test("goes back from where the field is when the app name is clicked during the motion", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
   await holdAnimations(page);
@@ -251,9 +277,7 @@ test("goes back from where the field is when the search is reset during the moti
   await moveAnimationsTo(page, 500);
   const start = await rect(page.getByRole("search"));
 
-  // The keyboard reaches the reset button while the field moves, unlike a click, which waits for it to stop.
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Enter");
+  await homeLink(page).click();
 
   // The way back starts where the field is, without a jump.
   const turn = await rect(page.getByRole("search"));
@@ -267,6 +291,6 @@ test("goes back from where the field is when the search is reset during the moti
   expect(end.y + verticalOffset(from.transform)).toBeCloseTo(start.y, 1);
   expect(end.width).toBe(800);
   await expect(page.getByRole("search")).toHaveCount(1);
-  await expect(searchInput(page)).toBeFocused();
+  await expect(searchInput(page)).toHaveValue("");
   await expect(page.getByText(/Modelle gefunden$/)).toHaveCount(0);
 });

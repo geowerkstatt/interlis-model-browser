@@ -6,6 +6,7 @@ import { SearchField } from "./SearchField";
 import { SurveyGrid } from "./SurveyGrid";
 import { HomeIntro } from "./HomeIntro";
 import { ExampleSearches } from "./ExampleSearches";
+import { useOnHomeLink } from "./HomeLink";
 import { readFilters } from "./FilterValues";
 import { SearchParams, startSearch } from "./SearchParams";
 import { useLayoutSwitchMotion } from "./useLayoutSwitchMotion";
@@ -56,19 +57,24 @@ export function Home() {
   // failed, the query keeps them, and they stay on screen.
   const models = searchResults.data?.models ?? (searchResults.isError ? noModels : null);
 
+  // The app name leads back to the home page: from the results with the switch animated, on the home page it clears the
+  // typed text.
+  useOnHomeLink(() => {
+    if (!isHome) {
+      prepareLayoutSwitch();
+    }
+    setTyped({ text: null, over: null });
+  });
+
   // Repeating the current search adds no history entry, so the back button never seems to do nothing.
-  function navigateToSearch(term) {
+  function search(term) {
     const next = startSearch(searchParams, term);
-    // Searching from the home page and resetting a search switch the layout, animated from where everything is now.
-    if (showsHome(next) !== isHome) {
+    // A search from the home page switches the layout, animated from where everything is now.
+    if (isHome) {
       prepareLayoutSwitch();
     }
     setTyped({ text: null, over: term });
     setSearchParams(next, { replace: next.toString() === searchParams.toString() });
-  }
-
-  function search(term) {
-    navigateToSearch(term);
     // Searching the same term again leaves the query key as it is, so TanStack Query has no reason of its own to load
     // it again. loadSearchResults loads a failed or outdated search anew, judged at this moment rather than at the
     // last render, and joins a request still running. The result list shows its outcome, a failure included.
@@ -93,11 +99,11 @@ export function Home() {
           ref={searchField}
           text={inputText}
           suggestions={searchOptions}
-          // Every search can be reset, also one that failed or found nothing; on the home page only typed text.
-          showReset={!isHome || inputText !== ""}
+          // Clearing empties the field and leaves the page as it is, results included, until the next search.
+          showClear={inputText !== ""}
           onTextChange={(text) => setTyped({ text, over: query })}
           onSearch={search}
-          onReset={() => navigateToSearch(null)}
+          onClear={() => setTyped({ text: "", over: query })}
         />
       </Box>
       {isHome && <ExampleSearches ref={examples} onSearch={searchExample} />}
