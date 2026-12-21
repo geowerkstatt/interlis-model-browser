@@ -1,4 +1,4 @@
-import { use, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Box, CircularProgress } from "@mui/material";
 import { Results } from "./Results";
@@ -6,7 +6,6 @@ import { SearchField } from "./SearchField";
 import { SurveyGrid } from "./SurveyGrid";
 import { HomeIntro } from "./HomeIntro";
 import { ExampleSearches } from "./ExampleSearches";
-import { FooterContext } from "./FooterContext";
 import { readFilters } from "./FilterValues";
 import { SearchParams, startSearch } from "./SearchParams";
 import { useLayoutSwitchMotion } from "./useLayoutSwitchMotion";
@@ -51,7 +50,6 @@ export function Home() {
   const prepareLayoutSwitch = useLayoutSwitchMotion(isHome ? "home" : "results", {
     field: fieldFrame,
     parts: isHome ? { grid, intro, examples } : { results },
-    footer: use(FooterContext),
   });
 
   // A failed search shows zero models, as a search without matches does. When only refreshing cached results

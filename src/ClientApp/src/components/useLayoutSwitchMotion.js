@@ -9,8 +9,7 @@ const reducedMotion = "(prefers-reduced-motion: reduce)";
  * content that comes fades in where it lands. theme.motion holds the timing (fadeOut, move, fadeIn).
  *
  * `layout` names the layout shown now. `elements` holds refs: `field` is the element that moves; `parts` names the
- * elements only the shown layout has; `footer` is an element both layouts have at different places, which fades out at
- * its old place and in at its new one.
+ * elements only the shown layout has. Everything else, such as the app bar and the footer, stays as it is.
  *
  * The field moves with a transform but resizes through its max-width, so its contents are laid out at every width
  * instead of being stretched. Its width must therefore follow its max-width (width: 100%), and it must keep its center
@@ -37,13 +36,12 @@ export function useLayoutSwitchMotion(layout, elements) {
   return () => animator.prepare(currentElements(elements));
 }
 
-function currentElements({ field, parts, footer }) {
+function currentElements({ field, parts }) {
   return {
     field: field.current,
     parts: Object.entries(parts)
       .filter(([, part]) => part.current)
       .map(([name, part]) => ({ name, element: part.current })),
-    footer: footer?.current,
   };
 }
 
@@ -60,15 +58,12 @@ function createLayoutSwitch() {
 
   // React shows the new layout before the event that called prepare ends. A note that no switch took by then goes, so
   // a later switch the user did not start, such as the back button, never animates.
-  function prepare({ field, parts, footer }) {
+  function prepare({ field, parts }) {
     if (!field || matchMedia(reducedMotion).matches) {
       noted = null;
       return;
     }
-    const note = {
-      field: field.getBoundingClientRect(),
-      pictures: [...parts, { element: footer }].filter(isShown).map(picture),
-    };
+    const note = { field: field.getBoundingClientRect(), pictures: parts.map(picture) };
     noted = note;
     setTimeout(() => {
       if (noted === note) {
@@ -77,7 +72,7 @@ function createLayoutSwitch() {
     });
   }
 
-  function switchTo({ field, parts, footer }, motion) {
+  function switchTo({ field, parts }, motion) {
     const start = noted;
     noted = null;
     animations.forEach((animation) => animation.cancel());
@@ -87,9 +82,6 @@ function createLayoutSwitch() {
     }
     move(field, start.field, motion.move);
     parts.forEach(({ name, element }) => fadeIn(element, takeOverOpacity(name), motion.fadeIn));
-    if (footer) {
-      fadeIn(footer, 0, motion.fadeIn);
-    }
     start.pictures.forEach((leaving) => fadeOut(leaving, motion.fadeOut));
   }
 
@@ -174,8 +166,6 @@ function createLayoutSwitch() {
   return { prepare, switchTo, stop };
 }
 
-const isShown = ({ element }) => !!element;
-
 /**
  * The max-width the field's motion ends at. A percentage stays one, since the container may still change while the
  * field moves, for example when arriving results add a scrollbar. A length can exceed what a narrow container allows,
@@ -187,7 +177,7 @@ function finalMaxWidth(field, rect) {
 }
 
 /** A copy of the element fixed where the element is on screen, at its current opacity, without ids to duplicate. */
-function picture({ name = null, element }) {
+function picture({ name, element }) {
   const rect = element.getBoundingClientRect();
   const opacity = getComputedStyle(element).opacity;
   const copy = element.cloneNode(true);

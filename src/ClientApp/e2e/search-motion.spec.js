@@ -73,6 +73,17 @@ const fieldAndWindow = (page) =>
     return { x, width, windowWidth: document.documentElement.clientWidth };
   });
 
+/** Every footer on the page with its opacity and whether anything animates it; a fading copy would be a second one. */
+const footers = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("footer")].map((footer) => ({
+      opacity: getComputedStyle(footer).opacity,
+      animated: footer.getAnimations().length > 0,
+    })),
+  );
+
+const stillFooter = [{ opacity: "1", animated: false }];
+
 const verticalOffset = (transform) => Number(/translate\([^,]+,\s*([-\d.]+)px\)/.exec(transform)[1]);
 
 test("moves and widens the search field from the home page to the results", async ({ page }) => {
@@ -89,9 +100,11 @@ test("moves and widens the search field from the home page to the results", asyn
     { transform: "none", maxWidth: "100%" },
   ]);
   expect(await horizontalOverflow(page)).toBe(0);
+  expect(await footers(page)).toEqual(stillFooter);
   // Halfway the field is laid out at its width, not stretched: the search button keeps its size and margin.
   await moveAnimationsTo(page, 600);
   expect(await horizontalOverflow(page)).toBe(0);
+  expect(await footers(page)).toEqual(stillFooter);
   const field = await rect(page.getByRole("search"));
   const button = await rect(searchButton(page));
   expect(field.width).toBeGreaterThan(800);
@@ -126,8 +139,10 @@ test("moves and narrows the search field from the results back to the home page"
     { transform: "none", maxWidth: "800px" },
   ]);
   expect(await horizontalOverflow(page)).toBe(0);
+  expect(await footers(page)).toEqual(stillFooter);
   await moveAnimationsTo(page, 600);
   expect(await horizontalOverflow(page)).toBe(0);
+  expect(await footers(page)).toEqual(stillFooter);
   const field = await rect(page.getByRole("search"));
   const button = await rect(searchButton(page));
   expect(field.width).toBeGreaterThan(800);
