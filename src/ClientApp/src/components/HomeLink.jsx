@@ -1,31 +1,23 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useRef } from "react";
+import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import { useHref, useLinkClickHandler, useSearchParams } from "react-router";
 import { Box } from "@mui/material";
 import { startSearch } from "./SearchParams";
 
-const HomeLinkContext = createContext(null);
+// A ref to the handler of the page that shows, which the home link in the app bar calls.
+const PageHandlerContext = createContext(null);
 
 /** Connects the home link in the app bar with the page below it. It wraps both. */
 export function HomeLinkProvider({ children }) {
   const pageHandler = useRef(null);
-  const homeLink = useMemo(
-    () => ({
-      setPageHandler: (handler) => {
-        pageHandler.current = handler;
-      },
-      follow: () => pageHandler.current?.(),
-    }),
-    [],
-  );
-  return <HomeLinkContext value={homeLink}>{children}</HomeLinkContext>;
+  return <PageHandlerContext value={pageHandler}>{children}</PageHandlerContext>;
 }
 
-function useHomeLinkContext() {
-  const homeLink = useContext(HomeLinkContext);
-  if (!homeLink) {
+function usePageHandler() {
+  const pageHandler = useContext(PageHandlerContext);
+  if (!pageHandler) {
     throw new Error("HomeLink and useOnHomeLink need a HomeLinkProvider above them.");
   }
-  return homeLink;
+  return pageHandler;
 }
 
 /**
@@ -33,10 +25,12 @@ function useHomeLinkContext() {
  * shows what it showed before the landing page replaces it.
  */
 export function useOnHomeLink(handler) {
-  const { setPageHandler } = useHomeLinkContext();
+  const pageHandler = usePageHandler();
   useLayoutEffect(() => {
-    setPageHandler(handler);
-    return () => setPageHandler(null);
+    pageHandler.current = handler;
+    return () => {
+      pageHandler.current = null;
+    };
   });
 }
 
@@ -49,13 +43,13 @@ export function HomeLink({ children, sx }) {
   const to = { pathname: "/", search: `?${startSearch(searchParams, null)}` };
   const href = useHref(to);
   const navigate = useLinkClickHandler(to);
-  const homeLink = useHomeLinkContext();
+  const pageHandler = usePageHandler();
 
   const onClick = (event) => {
     navigate(event);
     // The navigation renders after this handler, so the page handler still sees the page as it is.
     if (event.defaultPrevented) {
-      homeLink.follow();
+      pageHandler.current?.();
     }
   };
 
