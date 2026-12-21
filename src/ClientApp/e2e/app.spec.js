@@ -28,7 +28,7 @@ for (const width of [320, 400]) {
 
 const searchButtonTexts = [
   { locale: "de", text: "Suchen" },
-  { locale: "fr", text: "Recherche" },
+  { locale: "fr", text: "Rechercher" },
   { locale: "it", text: "Cerca" },
 ];
 
@@ -70,7 +70,7 @@ test.describe('with the Swiss browser language "fr-CH"', () => {
 
     await page.goto("/");
 
-    await expect(page.getByRole("button", { name: "search" })).toHaveText("Recherche");
+    await expect(page.getByRole("button", { name: "search" })).toHaveText("Rechercher");
   });
 });
 
@@ -81,7 +81,7 @@ test("switches the UI language with the language menu", async ({ page }) => {
   await page.getByRole("combobox").filter({ hasText: "DE" }).click();
   await page.getByRole("option", { name: "FR" }).click();
 
-  await expect(page.getByRole("button", { name: "search" })).toHaveText("Recherche");
+  await expect(page.getByRole("button", { name: "search" })).toHaveText("Rechercher");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 });
 

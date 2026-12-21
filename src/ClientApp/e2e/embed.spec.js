@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mockApi.js";
 import { modelLinks, resultCount, searchFor } from "./support/ui.js";
 
-const embedDialogTitle = "iFrame oder Embed-Tag zum Einbetten in externe Webseite generieren";
+const embedDialogTitle = "iFrame oder Embed-Tag zum Einbetten in eine externe Webseite generieren";
 
 async function openEmbedDialog(page) {
   await page.getByLabel(embedDialogTitle).click();
