@@ -61,15 +61,20 @@ const fieldKeyframes = (page) =>
 
 const rect = (locator) => locator.evaluate((element) => element.getBoundingClientRect().toJSON());
 
+// The window's width below means the width the main landmark spans: the window without its scrollbar or the room the
+// results page keeps for one. The test browser hides scrollbars, so the document's clientWidth includes that room.
+
 /** How far the page reaches past the window's width, in px. */
 const horizontalOverflow = (page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  page.evaluate(
+    () => document.documentElement.scrollWidth - document.querySelector("main").getBoundingClientRect().width,
+  );
 
 /** The search field's left edge and width, and the width of the window without its scrollbar. */
 const fieldAndWindow = (page) =>
   page.getByRole("search").evaluate((form) => {
     const { x, width } = form.getBoundingClientRect();
-    return { x, width, windowWidth: document.documentElement.clientWidth };
+    return { x, width, windowWidth: document.querySelector("main").getBoundingClientRect().width };
   });
 
 /** Every footer on the page with its opacity and whether anything animates it; a fading copy would be a second one. */
@@ -185,8 +190,40 @@ test("shows the home page at once from a model's details", async ({ page }) => {
   expect(await scriptAnimationCount(page)).toBe(0);
 });
 
+test.describe("in a window where the field fills the page", () => {
+  test.use({ viewport: { width: 800, height: 900 } });
+
+  test("starts the field at its home width and keeps its left edge when the results page makes room for a scrollbar", async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await page.goto("/");
+    const home = await fieldAndWindow(page);
+    await holdAnimations(page);
+
+    await searchFor(page, "Wasser");
+
+    // The results page keeps room for the scrollbar, so the field ends narrower than it was on the home page.
+    const { windowWidth } = await fieldAndWindow(page);
+    const resultsWidth = windowWidth - 2 * home.x;
+    expect(resultsWidth).toBeLessThan(home.width);
+    await moveAnimationsTo(page, 0);
+    expect(await fieldAndWindow(page)).toMatchObject({ x: home.x, width: home.width });
+    await moveAnimationsTo(page, 600);
+    const halfway = await fieldAndWindow(page);
+    expect(halfway.x).toBeCloseTo(home.x, 1);
+    expect(halfway.width).toBeLessThan(home.width);
+    expect(halfway.width).toBeGreaterThan(resultsWidth);
+    expect(await horizontalOverflow(page)).toBe(0);
+    await releaseAnimations(page);
+    await expect.poll(() => scriptAnimationCount(page)).toBe(0);
+    expect(await fieldAndWindow(page)).toMatchObject({ x: home.x, width: resultsWidth });
+  });
+});
+
 test.describe("on a phone", () => {
-  test.use({ viewport: { width: 375, height: 812 } });
+  // A phone's scrollbars overlay the page and take no room of their own.
+  test.use({ viewport: { width: 375, height: 812 }, isMobile: true });
 
   test("moves the search field at the width of the screen both ways", async ({ page }) => {
     await mockApi(page);
