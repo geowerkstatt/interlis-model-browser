@@ -8,16 +8,16 @@ const PageHandlerContext = createContext(null);
 
 /** Connects the home link in the app bar with the page below it. It wraps both. */
 export function HomeLinkProvider({ children }) {
-  const pageHandler = useRef(null);
-  return <PageHandlerContext value={pageHandler}>{children}</PageHandlerContext>;
+  const pageHandlerRef = useRef(null);
+  return <PageHandlerContext value={pageHandlerRef}>{children}</PageHandlerContext>;
 }
 
-function usePageHandler() {
-  const pageHandler = useContext(PageHandlerContext);
-  if (!pageHandler) {
+function usePageHandlerRef() {
+  const pageHandlerRef = useContext(PageHandlerContext);
+  if (!pageHandlerRef) {
     throw new Error("HomeLink and useOnHomeLink need a HomeLinkProvider above them.");
   }
-  return pageHandler;
+  return pageHandlerRef;
 }
 
 /**
@@ -25,11 +25,11 @@ function usePageHandler() {
  * shows what it showed before the landing page replaces it.
  */
 export function useOnHomeLink(handler) {
-  const pageHandler = usePageHandler();
+  const pageHandlerRef = usePageHandlerRef();
   useLayoutEffect(() => {
-    pageHandler.current = handler;
+    pageHandlerRef.current = handler;
     return () => {
-      pageHandler.current = null;
+      pageHandlerRef.current = null;
     };
   });
 }
@@ -43,13 +43,13 @@ export function HomeLink({ children, sx }) {
   const to = { pathname: "/", search: `?${startSearch(searchParams, null)}` };
   const href = useHref(to);
   const navigate = useLinkClickHandler(to);
-  const pageHandler = usePageHandler();
+  const pageHandlerRef = usePageHandlerRef();
 
   const onClick = (event) => {
     navigate(event);
     // The navigation renders after this handler, so the page handler still sees the page as it is.
     if (event.defaultPrevented) {
-      pageHandler.current?.();
+      pageHandlerRef.current?.();
     }
   };
 
