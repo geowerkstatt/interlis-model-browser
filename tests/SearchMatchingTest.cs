@@ -115,6 +115,60 @@ public class SearchMatchingTest
     }
 
     [TestMethod]
+    public async Task SearchIgnoresAccentsInTitle()
+    {
+        await AssertFoundModels("amenagement", "PAL_NE_V2_0");
+    }
+
+    [TestMethod]
+    public async Task SearchFindsUmlautsTypedWithoutDots()
+    {
+        // Gewaesserschutz_V1 has "Gewaesser" only in its name: without accents ä becomes a, not ae.
+        await AssertFoundModels("Gewasser", "Gewaesserraum_ohne_BE_V100", "Revitalisierung_V1");
+    }
+
+    [TestMethod]
+    public async Task SearchIgnoresAccentsTypedInTheInput()
+    {
+        await AssertFoundModels("Bâtiments", "Batiments_V1");
+    }
+
+    [TestMethod]
+    public async Task SearchMatchesStraightApostropheToTypographicOne()
+    {
+        await AssertFoundModels("d'amenagement", "PAL_NE_V2_0");
+    }
+
+    [TestMethod]
+    public async Task SearchIgnoresAccentsInCatalogTitle()
+    {
+        await AssertFoundModels("Categories", "PAL_NE_V2_0");
+    }
+
+    [TestMethod]
+    public async Task SearchMatchesTagIgnoringAccents()
+    {
+        await AssertFoundModels("Gewasserschutz", "Gewaesserschutz_V1");
+    }
+
+    [TestMethod]
+    public async Task SearchKeepsTheDotsOfTheUmlautSpelling()
+    {
+        // "Aue" is also searched as "Aü". Without its dots that would be "Au", which "Gewässerraums" contains.
+        await AssertFoundModels("Au", "Gewaesserraum_ohne_BE_V100");
+        await AssertFoundModels("Aue");
+    }
+
+    [TestMethod]
+    public async Task SearchTreatsFullwidthWildcardsAsText()
+    {
+        // Removing accents turns the fullwidth ＿ and ％ into _ and %, which must still not act as wildcards.
+        await AssertFoundModels("Vermessung", "DMAV_Bodenbedeckung_V1_1", "Grenzen_V1");
+        await AssertFoundModels("Ver＿essung");
+        await AssertFoundModels("Bo％ung");
+    }
+
+    [TestMethod]
     public async Task GetSearchSuggestionsMatchesAllWords()
     {
         var suggestions = await controller.GetSearchSuggestions("vsa dss");
@@ -150,6 +204,31 @@ public class SearchMatchingTest
     {
         // "vsa" matches the name, "units" only the referenced model.
         AssertMarked(await controller.Search("vsa units"), "VSADSS_2020_LV95", true);
+    }
+
+    [TestMethod]
+    public async Task SearchDoesNotMarkModelsFoundIgnoringAccents()
+    {
+        AssertMarked(await controller.Search("d'amenagement"), "PAL_NE_V2_0", false);
+        AssertMarked(await controller.Search("Gewasser"), "Revitalisierung_V1", false);
+        AssertMarked(await controller.Search("Gewasserschutz"), "Gewaesserschutz_V1", false);
+        AssertMarked(await controller.Search("Bâtiments"), "Batiments_V1", false);
+    }
+
+    [TestMethod]
+    public async Task SearchDoesNotMarkModelsFoundThroughLigatures()
+    {
+        // unaccent writes the ligature ﬂ as fl, so "Abfluss" finds the title "Oberﬂächenabﬂuss" directly.
+        var result = await controller.Search("Abfluss");
+        AssertModelNames(result, "Hydrologie_V1");
+        AssertMarked(result, "Hydrologie_V1", false);
+    }
+
+    [TestMethod]
+    public async Task SearchDoesNotMarkModelsFoundThroughTheUmlautSpelling()
+    {
+        // "Gewaesser" finds the title "Revitalisierung der Gewässer" only through its umlaut spelling "Gewässer".
+        AssertMarked(await controller.Search("Gewaesser"), "Revitalisierung_V1", false);
     }
 
     private static void AssertMarked(Repository? result, string modelName, bool expectedMarked)
@@ -189,7 +268,7 @@ public class SearchMatchingTest
             "BAFU/Gewaesserschutz_V1.ili",
             "2019-03-01",
             shortDescription: "Schutzzonen und Schutzareale",
-            tags: new[] { "131.1", "Grundwasser" }));
+            tags: new[] { "131.1", "Grundwasser", "Gewässerschutz" }));
         repository.Models.Add(CreateModel("AdministrativeUnits_V1", "AdministrativeUnits_V1.ili", "2020-04-24", dependsOnModel: new[] { "Units", "CHAdminCodes_V1" }));
         repository.Models.Add(CreateModel(
             "DMAV_Bodenbedeckung_V1_1",
@@ -198,6 +277,9 @@ public class SearchMatchingTest
             title: "Amtliche Vermessung: Bodenbedeckung",
             dependsOnModel: new[] { "GeometryCHLV95_V1" }));
         repository.Models.Add(CreateModel("Grenzen_V1", "Grenzen_V1.ili", "2022-01-01", title: "Vermessung der amtlichen Grenzen"));
+        repository.Models.Add(CreateModel("PAL_NE_V2_0", "NE/PAL_NE_V2_0.ili", "2023-06-01", title: "Plan d’aménagement local"));
+        repository.Models.Add(CreateModel("Batiments_V1", "Batiments_V1.ili", "2021-09-01"));
+        repository.Models.Add(CreateModel("Hydrologie_V1", "Hydrologie_V1.ili", "2022-05-01", title: "Oberﬂächenabﬂuss"));
 
         repository.Catalogs.Add(new Catalog
         {
@@ -206,6 +288,14 @@ public class SearchMatchingTest
             Title = "Katalog Bodenklassierung",
             File = new List<string> { "Klassierung_V1.xml" },
             ReferencedModels = new List<string> { "DMAV_Bodenbedeckung_V1_1" },
+        });
+        repository.Catalogs.Add(new Catalog
+        {
+            Identifier = "ch.ne.catalogues.Affectation_V1",
+            Version = "2023-06-01",
+            Title = "Catégories de zones d’affectation",
+            File = new List<string> { "Affectation_V1.xml" },
+            ReferencedModels = new List<string> { "PAL_NE_V2_0" },
         });
 
         return repository;

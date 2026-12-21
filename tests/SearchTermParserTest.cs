@@ -59,24 +59,30 @@ public class SearchTermParserTest
     [TestMethod]
     public void ParseAddsDigraphSpellingForUmlauts()
     {
-        AssertVariants("Gewässer", "Gewässer", "Gewaesser");
-        AssertVariants("Zürich", "Zürich", "Zuerich");
-        AssertVariants("Öl", "Öl", "oel");
-        AssertVariants("GEWÄSSER", "GEWÄSSER", "GEWaeSSER");
+        AssertSpellings("Gewässer", new[] { "Gewässer", "Gewaesser" });
+        AssertSpellings("Zürich", new[] { "Zürich", "Zuerich" });
+        AssertSpellings("Öl", new[] { "Öl", "oel" });
+        AssertSpellings("GEWÄSSER", new[] { "GEWÄSSER", "GEWaeSSER" });
     }
 
     [TestMethod]
     public void ParseAddsUmlautSpellingForDigraphs()
     {
-        AssertVariants("Gewaesser", "Gewaesser", "Gewässer");
-        AssertVariants("Zuerich", "Zuerich", "Zürich");
-        AssertVariants("Oel", "Oel", "öl");
+        AssertSpellings("Gewaesser", new[] { "Gewaesser" }, "Gewässer");
+        AssertSpellings("Zuerich", new[] { "Zuerich" }, "Zürich");
+        AssertSpellings("Oel", new[] { "Oel" }, "öl");
     }
 
     [TestMethod]
-    public void ParseAddsNoVariantForPlainWords()
+    public void ParseAddsBothSpellingsForMixedWords()
     {
-        AssertVariants("vsa", "vsa");
+        AssertSpellings("Gewässerraeume", new[] { "Gewässerraeume", "Gewaesserraeume" }, "Gewässerräume");
+    }
+
+    [TestMethod]
+    public void ParseAddsNoSpellingForPlainWords()
+    {
+        AssertSpellings("vsa", new[] { "vsa" });
     }
 
     private static void AssertTerms(string input, params string[] expectedTexts)
@@ -85,9 +91,10 @@ public class SearchTermParserTest
         CollectionAssert.AreEqual(expectedTexts, texts, $"Input <{input}>");
     }
 
-    private static void AssertVariants(string input, params string[] expectedVariants)
+    private static void AssertSpellings(string input, string[] expectedSpellings, params string[] expectedUmlautSpellings)
     {
         var term = SearchTermParser.Parse(input).Single();
-        CollectionAssert.AreEqual(expectedVariants, term.Variants.ToArray(), $"Input <{input}>");
+        CollectionAssert.AreEqual(expectedSpellings, term.Spellings.ToArray(), $"Spellings of <{input}>");
+        CollectionAssert.AreEqual(expectedUmlautSpellings, term.UmlautSpellings.ToArray(), $"Umlaut spellings of <{input}>");
     }
 }
