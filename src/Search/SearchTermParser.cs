@@ -43,19 +43,22 @@ public static partial class SearchTermParser
             .Where(text => text.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(MaxTerms)
-            .Select(text => new SearchTerm(text, GetSpellingVariants(text)))
+            .Select(CreateTerm)
             .ToList();
     }
 
-    // The umlaut variant is written with a lowercase umlaut, so a typed "Gewaesser" matches "Gewässer"
+    // The umlaut spelling is written with a lowercase umlaut, so a typed "Gewaesser" matches "Gewässer"
     // without relying on the database folding the case of non-ASCII letters.
-    private static List<string> GetSpellingVariants(string text)
+    private static SearchTerm CreateTerm(string text)
     {
         var withDigraphs = UmlautSpellings.Aggregate(text, (current, spelling) =>
             current.Replace(spelling.Umlaut, spelling.Digraph, StringComparison.OrdinalIgnoreCase));
         var withUmlauts = UmlautSpellings.Aggregate(text, (current, spelling) =>
             current.Replace(spelling.Digraph, spelling.Umlaut, StringComparison.OrdinalIgnoreCase));
 
-        return new[] { text, withDigraphs, withUmlauts }.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var spellings = new[] { text, withDigraphs }.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var umlautSpellings = new[] { withUmlauts }.Except(spellings, StringComparer.OrdinalIgnoreCase).ToList();
+
+        return new SearchTerm(text, spellings, umlautSpellings);
     }
 }

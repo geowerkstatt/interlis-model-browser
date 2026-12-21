@@ -58,6 +58,7 @@ Hinweise:
 
 * Beim Start liest die Applikation sofort alle Repositories ab `Crawler:RootRepositoryUri` ein und wiederholt dies täglich um 01:00 Uhr. Bei einer leeren Datenbank erscheinen Suchresultate erst, wenn der erste Durchlauf abgeschlossen ist.
 * Beim Start wendet die Applikation alle ausstehenden Migrationen aus `src/Migrations` an und erstellt die Datenbank, falls sie fehlt. Eine Datenbank, die noch ohne Migrationen erstellt wurde, übernimmt sie samt Daten.
+* Die Migrationen richten die PostgreSQL-Erweiterung `unaccent` ein, mit der die Suche Akzente ignoriert. Die Datenbankrolle der Applikation braucht dafür das Recht `CREATE` auf der Datenbank. Fehlt es, führt jemand mit diesem Recht vor dem Start einmal `CREATE EXTENSION unaccent;` aus.
 
 ### Gesamtsystem mit Docker Compose
 
