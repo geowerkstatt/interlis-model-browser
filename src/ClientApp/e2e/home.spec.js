@@ -17,7 +17,7 @@ test("shows the home page without a search", async ({ page }) => {
     "Piani_trasporti_v1_0",
   ]);
   await expect(allModelsButton(page)).toBeVisible();
-  await expect(searchInput(page)).toHaveAttribute("placeholder", "Nach INTERLIS Modellen suchen");
+  await expect(searchInput(page)).toHaveAttribute("placeholder", "Nach INTERLIS-Modellen suchen");
 });
 
 test("hides the home page for a search", async ({ page }) => {

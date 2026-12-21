@@ -14,7 +14,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - The button that generates the embed code can be reached and opened with the keyboard and has a name for screen readers. The language menu on the app bar has a name for screen readers too, and its arrow is clearly visible on the navy bar.
-- Screen readers announce the search button in the language of the interface ("Suchen", "Recherche", "Cerca") instead of the English "search".
+- Screen readers announce the search button in the language of the interface ("Suchen", "Rechercher", "Cerca") instead of the English "search".
 
 ## v1.0.205 - 2026-12-18
 
@@ -44,3 +44,5 @@ All notable changes to this project are documented in this file. The format is b
 - Hiding the results found through referenced models works on its own, without changing another filter.
 - The "last updated" filter includes the models updated on its last day.
 - The copy buttons of the embed dialog copy the tag as shown; the embed tag had a double slash in its address. Both tags have a space before `width`, and their fields are read-only and named for screen readers.
+- The filter lists the repositories alphabetically by the host name it shows, on every level of the tree.
+- Corrected wording, grammar and capitalization of the French, Italian and German interface texts. The French interface now calls the Impressum "Mentions légales" and the schema language "Langage du schéma".

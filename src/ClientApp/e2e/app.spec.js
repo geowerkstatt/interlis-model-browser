@@ -29,7 +29,7 @@ for (const width of [320, 400]) {
 
 const uiTexts = [
   { locale: "de", search: "Suchen", title: "INTERLIS-Modelle finden" },
-  { locale: "fr", search: "Recherche", title: "Trouver des modèles INTERLIS" },
+  { locale: "fr", search: "Rechercher", title: "Trouver des modèles INTERLIS" },
   { locale: "it", search: "Cerca", title: "Trovare modelli INTERLIS" },
 ];
 
@@ -71,7 +71,7 @@ test.describe('with the Swiss browser language "fr-CH"', () => {
 
     await page.goto("/");
 
-    await expect(searchButton(page)).toHaveAccessibleName("Recherche");
+    await expect(searchButton(page)).toHaveAccessibleName("Rechercher");
   });
 });
 
@@ -82,7 +82,7 @@ test("switches the UI language with the language menu", async ({ page }) => {
   await page.getByRole("combobox").filter({ hasText: "DE" }).click();
   await page.getByRole("option", { name: "FR" }).click();
 
-  await expect(searchButton(page)).toHaveAccessibleName("Recherche");
+  await expect(searchButton(page)).toHaveAccessibleName("Rechercher");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 });
 
