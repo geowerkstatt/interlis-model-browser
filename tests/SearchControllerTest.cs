@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ModelRepoBrowser.Controllers;
+using ModelRepoBrowser.Search;
 using ModelRepoBrowser.TestHelpers;
 
 namespace ModelRepoBrowser;
@@ -27,10 +28,9 @@ public class SearchControllerTest
     [TestMethod]
     public void EscapeLikePattern()
     {
-        Assert.AreEqual(null, controller.EscapeLikePattern(null));
-        Assert.AreEqual(string.Empty, controller.EscapeLikePattern(string.Empty));
-        Assert.AreEqual("HOTRANGE", controller.EscapeLikePattern("HOTRANGE"));
-        Assert.AreEqual(@"H\_OT\%AN\\GE", controller.EscapeLikePattern(@"H_OT%AN\GE"));
+        Assert.AreEqual(string.Empty, ModelSearch.EscapeLikePattern(string.Empty));
+        Assert.AreEqual("HOTRANGE", ModelSearch.EscapeLikePattern("HOTRANGE"));
+        Assert.AreEqual(@"H\_OT\%AN\\GE", ModelSearch.EscapeLikePattern(@"H_OT%AN\GE"));
     }
 
     [TestMethod]
@@ -109,14 +109,19 @@ public class SearchControllerTest
             .AssertCount(4)
             .AssertSingleItem(m => m.Id == 23, m => m.Tags.AssertContains("Specialist"));
 
-        // Tags must match exactly
+        // Tags must match as a whole, but case is ignored.
         searchResult = await controller.Search("pecialist");
         Assert.IsNotNull(searchResult);
         searchResult.GetAllModels().AssertCount(3);
 
-        searchResult = await controller.Search("SpecialiST");
-        Assert.IsNotNull(searchResult);
-        searchResult.GetAllModels().AssertCount(3);
+        var differentCase = await controller.Search("SpecialiST");
+        Assert.IsNotNull(differentCase);
+        differentCase.GetAllModels().AssertSingleItem(m => m.Id == 23, m => m.Tags.AssertContains("Specialist"));
+
+        var exactCase = await controller.Search("Specialist");
+        CollectionAssert.AreEquivalent(
+            exactCase!.GetAllModels().Select(m => m.Id).ToArray(),
+            differentCase.GetAllModels().Select(m => m.Id).ToArray());
     }
 
     [TestMethod]
@@ -125,16 +130,21 @@ public class SearchControllerTest
         var searchResult = await controller.Search("Home Loan Account");
         Assert.IsNotNull(searchResult);
         var models = searchResult.GetAllModels();
-        models.Where(m => m.IsDependOnModelResult == true).AssertCount(2);
+        models.Where(m => m.IsDependOnModelResult == true).AssertCount(3);
         models.Where(m => m.IsDependOnModelResult == false).AssertCount(4);
         models.AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
 
-        // DependsOnModel must match exactly
+        // The whole input still matches a referenced model containing spaces, ignoring case.
+        var expectedIds = models.Select(m => m.Id).ToArray();
         searchResult = await controller.Search("home loan account");
-        searchResult!.GetAllModels().AssertCount(4);
+        Assert.IsNotNull(searchResult);
+        searchResult.GetAllModels().AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
+        CollectionAssert.AreEquivalent(expectedIds, searchResult.GetAllModels().Select(m => m.Id).ToArray());
 
         searchResult = await controller.Search("HOme Loan Account");
-        searchResult!.GetAllModels().AssertCount(4);
+        Assert.IsNotNull(searchResult);
+        searchResult.GetAllModels().AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
+        CollectionAssert.AreEquivalent(expectedIds, searchResult.GetAllModels().Select(m => m.Id).ToArray());
     }
 
     [TestMethod]
@@ -164,10 +174,17 @@ public class SearchControllerTest
     }
 
     [TestMethod]
-    public async Task SearchQueryWithSpace()
+    public async Task SearchQueryWithSpaceFindsModelsContainingBothWords()
     {
-        var searchResult = await controller.Search("ken tucky");
-        Assert.AreEqual(null, searchResult);
+        var wholeWord = await controller.Search("Kentucky");
+        var splitWord = await controller.Search("ken tucky");
+        Assert.IsNotNull(wholeWord);
+        Assert.IsNotNull(splitWord);
+
+        // Every model that contains "Kentucky" contains both "ken" and "tucky".
+        CollectionAssert.IsSubsetOf(
+            wholeWord.GetAllModels().Select(m => m.Id).ToList(),
+            splitWord.GetAllModels().Select(m => m.Id).ToList());
     }
 
     [TestMethod]
@@ -184,7 +201,7 @@ public class SearchControllerTest
         var searchResult = await controller.Search("ga");
 
         Assert.IsNotNull(searchResult);
-        searchResult.GetAllModels().AssertCount(21);
+        searchResult.GetAllModels().AssertCount(22);
         Assert.AreEqual("delores.com", searchResult.HostNameId);
         Assert.AreEqual(1, searchResult.Models.Count);
 
@@ -403,6 +420,15 @@ public class SearchControllerTest
                 "IB_Health_sky blue",
                 "Small_withdrawal_transition_Response_Response",
                 "initiatives_Customer_neural_Bedfordshire_integrate",
+                "Configurable_Division_Underpass",
+                "reinvent_maroon_Washington_connect_clear-thinking",
+                "Beauty, Industrial & Garden_enhance_Executive_Unions",
+                "Home, Music & Toys_User-centric_Dominican Peso_Lights_Savings Account",
+                "Bedfordshire",
+                "attitude_primary_compress_reboot",
+                "relationships_Coordinator",
+                "Business-focused_payment_application",
+                "homogeneous_Customizable_SSL_lavender",
             },
             suggestions.ToArray());
 
@@ -423,6 +449,8 @@ public class SearchControllerTest
             "deposit",
             "Global_Licensed",
             "bandwidth_Refined Fresh Shoes",
+            "Home, Music & Toys_User-centric_Dominican Peso_Lights_Savings Account",
+            "homogeneous_Customizable_SSL_lavender",
             },
             suggestions.ToArray());
     }
@@ -459,5 +487,15 @@ public class SearchControllerTest
     {
         var suggestions = await controller.GetSearchSuggestions(" ");
         suggestions.AssertCount(0);
+    }
+
+    [TestMethod]
+    public async Task GetSearchSuggestionsOnlyQuotes()
+    {
+        foreach (var query in new[] { "\"", "\"\"", "\" \"" })
+        {
+            var suggestions = await controller.GetSearchSuggestions(query);
+            suggestions.AssertCount(0);
+        }
     }
 }
