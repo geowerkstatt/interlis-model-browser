@@ -1,28 +1,29 @@
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useSearchParams } from "react-router";
+import { Link as RouterLink, useSearchParams } from "react-router";
 import {
   Box,
   Button,
   Chip,
   CircularProgress,
+  Link,
   Pagination,
-  Stack,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
   Typography,
 } from "@mui/material";
 import FilterAltRoundedIcon from "@mui/icons-material/FilterAltRounded";
-import HubIcon from "@mui/icons-material/Hub";
+import HubRoundedIcon from "@mui/icons-material/HubRounded";
 import MailIcon from "@mui/icons-material/Mail";
 import TableRowsRoundedIcon from "@mui/icons-material/TableRowsRounded";
 import ViewListRoundedIcon from "@mui/icons-material/ViewListRounded";
-import ViewColumnIcon from "@mui/icons-material/ViewColumn";
+import ViewColumnRoundedIcon from "@mui/icons-material/ViewColumnRounded";
 import { useTranslation } from "react-i18next";
 import { Filter } from "./Filter";
 import { ResultCard } from "./ResultCard";
 import { filterModels, hasResultFilter, readResultFilter } from "./ResultFilter";
+import { SchemaLanguages } from "./SchemaLanguages";
 import {
   LIST_PAGE_SIZE,
   SearchParams,
@@ -33,16 +34,16 @@ import {
   tablePageSizeParam,
   withChanges,
 } from "./SearchParams";
-import { ColumnsPanelTrigger, DataGrid, useGridRootProps } from "@mui/x-data-grid";
+import { formatDate, noValue } from "./Utils";
+import { ColumnsPanelTrigger, DataGrid, Toolbar, useGridRootProps } from "@mui/x-data-grid";
 
+/** The table's toolbar: the button that opens the column chooser. */
 function ColumnsToolbar() {
   const { localeText } = useGridRootProps();
   return (
-    <Stack direction="row" spacing={4} sx={{ marginLeft: "5px" }}>
-      <ColumnsPanelTrigger size="small" startIcon={<ViewColumnIcon />}>
-        {localeText.toolbarColumns}
-      </ColumnsPanelTrigger>
-    </Stack>
+    <Toolbar>
+      <ColumnsPanelTrigger startIcon={<ViewColumnRoundedIcon />}>{localeText.toolbarColumns}</ColumnsPanelTrigger>
+    </Toolbar>
   );
 }
 
@@ -62,6 +63,16 @@ const headerLayout = {
 const headingLayout = (theme) => ({ "&:focus-visible": theme.focusVisible });
 const toolsLayout = { display: "flex", flexWrap: "wrap", gap: 3 };
 const listLayout = { display: "flex", flexDirection: "column", gap: 3, listStyle: "none", m: 0, mt: 6, p: 0 };
+const chipsLayout = { display: "flex", alignItems: "center", gap: 1, height: "100%" };
+const markLayout = { fontSize: 16, color: "text.subtle", verticalAlign: "middle" };
+
+/**
+ * A table column as wide as designed for the full content width. The grid widens and narrows the columns in proportion,
+ * each down to `minWidth`, below which the table scrolls sideways: 136 px fit the schema badge and a header on two
+ * lines.
+ */
+const sized = (designedWidth, minWidth = 136) => ({ flex: designedWidth, minWidth });
+const valueOrNoValue = (value) => value || noValue;
 
 /** Where the detail page of a model is. It carries the current search, which is the detail page's way back. */
 const detailLocation = (model, searchParams) => ({
@@ -69,13 +80,36 @@ const detailLocation = (model, searchParams) => ({
   search: `?${searchParams}`,
 });
 
-/** Links to the detail page of a model. */
-function DetailLink({ model, style }) {
+/** Links to the detail page of a model; the name is set in the monospace of model names. */
+function DetailLink({ model }) {
   const [searchParams] = useSearchParams();
   return (
-    <Link style={style} to={detailLocation(model, searchParams)}>
+    <Link component={RouterLink} to={detailLocation(model, searchParams)} variant="monoM" underline="hover">
       {model.name}
     </Link>
+  );
+}
+
+/** Model names such as tags or referenced models, as chips in a row. */
+function ModelChips({ names }) {
+  return (
+    <Box sx={chipsLayout}>
+      {names
+        .filter((name) => name.length > 0)
+        .map((name) => (
+          <Chip key={name} label={name} />
+        ))}
+    </Box>
+  );
+}
+
+/** The mark of a model found because a model it references matches the search term, as the result cards show it. */
+function FoundViaReferencedModel() {
+  const { t } = useTranslation("common");
+  return (
+    <Tooltip title={t("search-term-was-found-in-depends-on-model")}>
+      <HubRoundedIcon role="img" aria-hidden={false} sx={markLayout} />
+    </Tooltip>
   );
 }
 
@@ -86,7 +120,7 @@ function DetailLink({ model, style }) {
  * `announcer`, the element of a status region that stays on the page.
  */
 export function Results({ models, repositoryTree, failed, announcer }) {
-  const { t } = useTranslation("common");
+  const { t, i18n } = useTranslation("common");
   const [searchParams, setSearchParams] = useSearchParams();
   const isLoading = models === null && !failed;
   // The panel lists the repositories of the tree, which a search without matches does not have.
@@ -133,61 +167,64 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   const changeTablePagination = (paginationModel) =>
     paginationModel.pageSize === pageSize ? showPage(paginationModel.page + 1) : showPage(1, paginationModel.pageSize);
 
+  // The visible columns take the Figma widths, except that the name gives 8 px to the schema language and the version:
+  // browsers set their labels a few pixels wider than Figma does.
   const resultTableColumns = useMemo(
     () => [
       {
         field: "name",
         headerName: t("model-name"),
         hideable: false,
-        flex: 2,
-        renderCell: (params) => (
-          <DetailLink model={params.row} style={{ textDecoration: "inherit", fontWeight: "bold" }} />
-        ),
+        ...sized(348, 200),
+        renderCell: (params) => <DetailLink model={params.row} />,
       },
       {
         field: "isDependOnModelResult",
         headerName: t("search-term-was-found-in-depends-on-model"),
         type: "boolean",
-        flex: 0.5,
+        ...sized(90, 90),
         initVisible: false,
-        renderHeader: () => (
-          <Tooltip title={t("search-term-was-found-in-depends-on-model")}>
-            <HubIcon sx={{ color: "text.secondary", fontSize: "inherit" }} />
-          </Tooltip>
-        ),
+        renderHeader: () => <FoundViaReferencedModel />,
+        renderCell: (params) => params.value && <FoundViaReferencedModel />,
       },
       {
         field: "tags",
         headerName: t("model-tags"),
-        flex: 1,
+        ...sized(180),
         initVisible: false,
-        renderCell: (params) =>
-          params.value.map(
-            (tag) => tag.length > 0 && <Chip key={tag} size="small" sx={{ margin: "1px" }} label={tag} />,
-          ),
+        renderCell: (params) => <ModelChips names={params.value} />,
       },
-      { field: "title", headerName: t("title"), flex: 1, initVisible: false },
+      { field: "title", headerName: t("title"), ...sized(180), initVisible: false, valueFormatter: valueOrNoValue },
       {
         field: "schemaLanguage",
         headerName: t("schema-language"),
-        type: "number",
+        // Sorts by the version of the language.
         valueGetter: (value) => ({ ili1: 1, ili2_1: 2.1, ili2_2: 2.2, ili2_3: 2.3, ili2_4: 2.4 })[value],
-        flex: 0.5,
+        ...sized(136),
+        renderCell: (params) => (
+          <Chip color="primary" label={SchemaLanguages[params.row.schemaLanguage]} sx={{ verticalAlign: "middle" }} />
+        ),
       },
-      { field: "modelRepository", headerName: t("model-repository"), flex: 2 },
-      { field: "version", headerName: t("latest-version"), flex: 1 },
-      { field: "issuer", headerName: t("issuer"), flex: 1.5 },
+      {
+        field: "repositoryLabel",
+        headerName: t("model-repository"),
+        ...sized(180),
+        valueFormatter: valueOrNoValue,
+      },
+      { field: "version", headerName: t("latest-version"), ...sized(136), valueFormatter: valueOrNoValue },
+      { field: "issuer", headerName: t("issuer"), ...sized(198), valueFormatter: valueOrNoValue },
       {
         field: "publishingDate",
         headerName: t("last-updated"),
         type: "date",
         valueGetter: (value) => (value == null ? null : new Date(value)),
-        flex: 1,
+        valueFormatter: (value) => (value ? formatDate(value, i18n.language) : noValue),
+        ...sized(152),
       },
       {
         field: "file",
         headerName: t("file"),
-        flex: 2,
+        ...sized(360),
         initVisible: false,
         renderCell: (params) =>
           params.row.uri ? (
@@ -201,17 +238,14 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       {
         field: "dependsOnModel",
         headerName: t("referenced-models"),
-        flex: 2,
+        ...sized(360),
         initVisible: false,
-        renderCell: (params) =>
-          params.value.map(
-            (tag) => tag.length > 0 && <Chip key={tag} size="small" sx={{ margin: "1px" }} label={tag} />,
-          ),
+        renderCell: (params) => <ModelChips names={params.value} />,
       },
       {
         field: "furtherInformation",
         headerName: t("more-information"),
-        flex: 1,
+        ...sized(180),
         initVisible: false,
         renderCell: (params) => (
           <a href={params.value} target="_blank" rel="noreferrer">
@@ -222,7 +256,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       {
         field: "technicalContact",
         headerName: t("technical-contact"),
-        flex: 0.5,
+        ...sized(90),
         initVisible: false,
         renderCell: (params) =>
           params.value && (
@@ -232,7 +266,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
           ),
       },
     ],
-    [t],
+    [t, i18n.language],
   );
 
   // The close button leaves with the panel, so the focus goes back to the button that opens it.
@@ -307,7 +341,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       )}
       {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
       {filteredModels.length > 0 && showsTable && (
-        <Box sx={{ bgcolor: "background.paper", marginTop: 8 }}>
+        <Box sx={{ mt: 6 }}>
           <DataGrid
             rows={filteredModels}
             columns={resultTableColumns}
@@ -328,12 +362,6 @@ export function Results({ models, repositoryTree, failed, announcer }) {
             }}
             showToolbar
             slots={{ toolbar: ColumnsToolbar }}
-            sx={{
-              // disable cell selection style
-              ".MuiDataGrid-cell:focus": {
-                outline: "none",
-              },
-            }}
           />
         </Box>
       )}
