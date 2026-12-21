@@ -10,7 +10,8 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  * - The spacing unit is 4 px, so sx={{ p: 3 }} is 12 px.
  * - Palette paths reach every color token in sx (color: "text.subtle", borderColor: "border.strong",
  *   bgcolor: "surface.canvas", bgcolor: "primary.subtle").
- * - theme.elevation holds the shadows, theme.motion the transitions of the search animation.
+ * - theme.elevation holds the shadows, theme.motion the transitions of the search animation, theme.stickySearch the
+ *   size of the search band on the results page and the windows it sticks in.
  * - Buttons: contained is the primary action (size="large" in the search field), outlined the secondary one, text the
  *   quiet one, color="inverse" for buttons and icon buttons on the navy app bar. <Select variant="standard"
  *   color="inverse" disableUnderline> is the language pill on the app bar.
@@ -64,6 +65,22 @@ const buttonIcon = 20;
 // The search field, <Autocomplete size="large">, and its list of suggestions.
 const searchField = { height: 64, gap: space[3], icon: 24, clearButton: 40, listGap: 6, listPadding: 6 };
 const suggestion = { paddingBlock: 10, paddingInline: 14 };
+
+// The band that holds the search field on the results page (SearchBand). It sticks to the top only in windows at least
+// 500 px tall, so it never takes more than a fifth of the screen: landscape phones, high zoom and short iframes scroll
+// it away with the page. When stuck, `gap` separates the field from the band's edges; `height` is the stuck band's.
+// `scrollMargin` keeps content that scrolls into view, for example on keyboard focus, 8 px below the stuck band.
+const stickySearchGap = { xs: space[3], sm: space[4] };
+const stickySearchHeight = {
+  xs: searchField.height + 2 * stickySearchGap.xs,
+  sm: searchField.height + 2 * stickySearchGap.sm,
+};
+const stickySearch = {
+  media: "@media (min-height: 500px)",
+  gap: stickySearchGap,
+  height: stickySearchHeight,
+  scrollMargin: { xs: stickySearchHeight.xs + space[2], sm: stickySearchHeight.sm + space[2] },
+};
 
 // MUI's breakpoints.down("sm"): phones, where the hero title shrinks to fit.
 const smallScreen = "@media (max-width: 599.95px)";
@@ -163,6 +180,7 @@ const themeOptions = {
   elevation: { ...elevation },
   // MUI's own transitions end at once for readers who ask the system for reduced motion, as the search animation does.
   motion: { ...motion, reducedMotion: "system" },
+  stickySearch,
   components: {
     MuiCssBaseline: {
       // Links take the focus ring MUI resolves for its controls, so on the navy app bar the app name link shows the
@@ -171,6 +189,9 @@ const themeOptions = {
         a: { color: color.primary.default },
         "a:focus-visible": { ...theme.focusVisible, borderRadius: radius.xs },
         "code, kbd, pre, samp": { fontFamily: fontFamily.mono },
+        // The results page keeps room for the scrollbar from the moment it shows, so results that arrive later and
+        // make the page scroll never narrow it.
+        "html:has([data-sticky-search])": { scrollbarGutter: "stable" },
       }),
     },
     // The design is flat: states show through color, keyboard focus through the theme's focus ring.

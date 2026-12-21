@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Box, CircularProgress } from "@mui/material";
 import { Results } from "./Results";
+import { SearchBand } from "./SearchBand";
 import { SearchField } from "./SearchField";
 import { SurveyGrid } from "./SurveyGrid";
 import { HomeIntro } from "./HomeIntro";
@@ -15,15 +16,28 @@ import { useLoadSearchResults, useSearchResults, useSuggestions } from "../queri
 const noModels = [];
 
 // Without a search the page is the home page: the field sits in the middle under the intro, 800 px wide. With a search
-// it moves to the top and takes the full width above the results. The home content sits 36 px above the middle of the
-// page, as designed, and keeps at least 32 px from the app bar on short windows.
+// it moves to the top and takes the full width above the results, in a band that sticks while they scroll. The home
+// content sits 36 px above the middle of the page, as designed, and keeps at least 32 px from the app bar on short
+// windows.
 const homeLayout = { justifyContent: "center", alignItems: "center", pt: 8, pb: 26 };
 // Between the two the field widens or narrows around its center, through its max-width, above the content that fades
 // out and in around it.
 const fieldLayout = { width: "100%", alignSelf: "center", position: "relative", zIndex: 1 };
 const homeFieldLayout = { ...fieldLayout, maxWidth: 800, mt: 10, mb: 5 };
-const resultsFieldLayout = { ...fieldLayout, maxWidth: "100%", mt: 8, mb: 6 };
-const resultsLayout = { display: "flex", flexDirection: "column" };
+const resultsFieldLayout = { ...fieldLayout, maxWidth: "100%" };
+// Results that scroll into view, for example on keyboard focus, stop below the stuck search band. This is a margin of the
+// results, not a scroll padding of the page: with one, the page would count the band as covered and scroll on every
+// keystroke and every focus inside it, to uncover a field that stays where it is.
+const resultsLayout = ({ breakpoints, stickySearch: { media, scrollMargin } }) => ({
+  display: "flex",
+  flexDirection: "column",
+  [media]: {
+    "& *": {
+      scrollMarginTop: `${scrollMargin.xs}px`,
+      [breakpoints.up("sm")]: { scrollMarginTop: `${scrollMargin.sm}px` },
+    },
+  },
+});
 
 /** Whether the search parameters show the home page: they have no search term, also not an empty one. */
 const showsHome = (searchParams) => searchParams.get(SearchParams.Query) === null;
@@ -69,9 +83,12 @@ export function Home() {
   // Repeating the current search adds no history entry, so the back button never seems to do nothing.
   function search(term) {
     const next = startSearch(searchParams, term);
-    // A search from the home page switches the layout, animated from where everything is now.
+    // A search from the home page switches the layout, animated from where everything is now. A search from the results
+    // starts at the top, so the new results show from their first model on.
     if (isHome) {
       prepareLayoutSwitch();
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
     setTyped({ text: null, over: term });
     setSearchParams(next, { replace: next.toString() === searchParams.toString() });
@@ -94,18 +111,20 @@ export function Home() {
     <Box name="home" sx={{ flexGrow: 1, display: "flex", flexDirection: "column", ...(isHome && homeLayout) }}>
       {isHome && <SurveyGrid ref={grid} />}
       {isHome && <HomeIntro ref={intro} />}
-      <Box ref={fieldFrame} sx={isHome ? homeFieldLayout : resultsFieldLayout}>
-        <SearchField
-          ref={searchField}
-          text={inputText}
-          suggestions={searchOptions}
-          // Clearing empties the field and leaves the page as it is, results included, until the next search.
-          showClear={inputText !== ""}
-          onTextChange={(text) => setTyped({ text, over: query })}
-          onSearch={search}
-          onClear={() => setTyped({ text: "", over: query })}
-        />
-      </Box>
+      <SearchBand sticky={!isHome}>
+        <Box ref={fieldFrame} sx={isHome ? homeFieldLayout : resultsFieldLayout}>
+          <SearchField
+            ref={searchField}
+            text={inputText}
+            suggestions={searchOptions}
+            // Clearing empties the field and leaves the page as it is, results included, until the next search.
+            showClear={inputText !== ""}
+            onTextChange={(text) => setTyped({ text, over: query })}
+            onSearch={search}
+            onClear={() => setTyped({ text: "", over: query })}
+          />
+        </Box>
+      </SearchBand>
       {isHome && <ExampleSearches ref={examples} onSearch={searchExample} />}
       {!isHome && (
         <Box ref={results} sx={resultsLayout}>

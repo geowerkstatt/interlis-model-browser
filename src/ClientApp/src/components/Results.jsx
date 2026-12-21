@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Box, Button, ButtonGroup, Chip, Pagination, Stack, Tooltip, Typography } from "@mui/material";
 import CloudQueueIcon from "@mui/icons-material/CloudQueue";
@@ -59,6 +59,7 @@ export function Results({ models, repositoryTree }) {
   const canFilter = searchParams.get(SearchParams.HideFilter) !== "true" && !!repositoryTree;
   // Opening and closing the panel changes no result, so it is no part of the URL. A URL with panel filters opens it.
   const [isFilterOpen, setIsFilterOpen] = useState(() => hasResultFilter(searchParams));
+  const heading = useRef(null);
   // Without the panel nothing could show or remove its filters, so they do not apply.
   const filteredModels = useMemo(
     () => (canFilter ? filterModels(models, repositoryTree, readResultFilter(searchParams)) : models),
@@ -79,12 +80,16 @@ export function Results({ models, repositoryTree }) {
     }
   };
 
+  // Another page starts at the top of the results: the heading comes into view below the search band and takes the
+  // focus, so the next Tab reaches the page's first model.
   const showPage = (newPage, newPageSize = pageSize) => {
     if (newPage !== page || newPageSize !== pageSize) {
       changeSearchParams({
         [SearchParams.Page]: newPage > 1 ? newPage : null,
         ...(showsTable && { [SearchParams.PageSize]: tablePageSizeParam(newPageSize) }),
       });
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: "nearest" });
     }
   };
 
@@ -196,7 +201,12 @@ export function Results({ models, repositoryTree }) {
   return (
     <>
       <Stack direction="row" spacing={4} sx={{ justifyContent: "space-between", alignItems: "flex-end" }}>
-        <Typography variant="h4" sx={{ mt: 12, ml: 2, flexGrow: 1 }}>
+        <Typography
+          ref={heading}
+          variant="h4"
+          tabIndex={-1}
+          sx={(theme) => ({ mt: 12, ml: 2, flexGrow: 1, "&:focus-visible": theme.focusVisible })}
+        >
           {filteredModels.length + " " + t("models-found", { count: filteredModels.length })}
         </Typography>
         <ButtonGroup>

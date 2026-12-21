@@ -11,9 +11,9 @@ const reducedMotion = "(prefers-reduced-motion: reduce)";
  * `layout` names the layout shown now. `elements` holds refs: `field` is the element that moves; `parts` names the
  * elements only the shown layout has. Everything else, such as the app bar and the footer, stays as it is.
  *
- * The field moves with a transform but resizes through its max-width, so its contents are laid out at every width
- * instead of being stretched. Its width must therefore follow its max-width (width: 100%), and it must keep its center
- * when its max-width changes.
+ * The field moves with a transform but resizes through its width and max-width, so its contents are laid out at every
+ * width instead of being stretched. Its width must therefore be 100%, limited by its max-width, and it must keep its
+ * center when its width changes.
  *
  * Returns `prepare` for the event handler that switches the layout, to be called before the switch in the same event:
  * it notes where everything is. A switch without it, such as the first render or the back button, shows the new layout
@@ -91,14 +91,16 @@ function createLayoutSwitch() {
     pictures.forEach(discard);
   }
 
-  // The center offset and the top offset move the field; the max-width resizes it around its center.
+  // The center offset and the top offset move the field; width and max-width resize it around its center. Both start
+  // at the old width, so the field starts as wide as it was even where the new layout narrows its container, such as
+  // the results page, which keeps room for a scrollbar.
   function move(field, from, timing) {
     const to = field.getBoundingClientRect();
     const offsetX = from.left + from.width / 2 - (to.left + to.width / 2);
     const offsetY = from.top - to.top;
     const keyframes = [
-      { transform: `translate(${offsetX}px, ${offsetY}px)`, maxWidth: `${from.width}px` },
-      { transform: "none", maxWidth: finalMaxWidth(field, to) },
+      { transform: `translate(${offsetX}px, ${offsetY}px)`, width: `${from.width}px`, maxWidth: `${from.width}px` },
+      { transform: "none", width: "100%", maxWidth: finalMaxWidth(field, to) },
     ];
     track(field.animate(keyframes, timing));
   }
