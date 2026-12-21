@@ -100,6 +100,23 @@ test("keeps the fixed filters and the view of an embedded link on the way home",
   await expect(homeLink(page)).toHaveAttribute("href", "/?repositoryNames=interlis.ch&hideFilter=true&view=table");
 });
 
+test("leaves the page as it is when the app name opens in a new tab", async ({ page, context }) => {
+  await mockApi(page);
+  await page.goto("/?query=Wasser");
+  await expect(resultCount(page)).toBeVisible();
+  await searchInput(page).fill("Wasserbau");
+
+  for (const newTabClick of [{ modifiers: ["ControlOrMeta"] }, { button: "middle" }]) {
+    const newTab = context.waitForEvent("page");
+    await homeLink(page).click(newTabClick);
+    await (await newTab).close();
+
+    await expect(page).toHaveURL(/\/\?query=Wasser$/);
+    await expect(searchInput(page)).toHaveValue("Wasserbau");
+    await expect(resultCount(page)).toBeVisible();
+  }
+});
+
 test("clears the typed text when the app name is clicked on the home page", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");

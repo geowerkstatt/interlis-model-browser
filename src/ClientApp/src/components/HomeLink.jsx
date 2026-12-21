@@ -20,12 +20,20 @@ export function HomeLinkProvider({ children }) {
   return <HomeLinkContext value={homeLink}>{children}</HomeLinkContext>;
 }
 
+function useHomeLinkContext() {
+  const homeLink = useContext(HomeLinkContext);
+  if (!homeLink) {
+    throw new Error("HomeLink and useOnHomeLink need a HomeLinkProvider above them.");
+  }
+  return homeLink;
+}
+
 /**
  * Calls `handler` when the home link is followed while the calling page shows, in the same event, so the page still
  * shows what it showed before the landing page replaces it.
  */
 export function useOnHomeLink(handler) {
-  const { setPageHandler } = useContext(HomeLinkContext);
+  const { setPageHandler } = useHomeLinkContext();
   useLayoutEffect(() => {
     setPageHandler(handler);
     return () => setPageHandler(null);
@@ -41,7 +49,7 @@ export function HomeLink({ children, sx }) {
   const to = { pathname: "/", search: `?${startSearch(searchParams, null)}` };
   const href = useHref(to);
   const navigate = useLinkClickHandler(to);
-  const homeLink = useContext(HomeLinkContext);
+  const homeLink = useHomeLinkContext();
 
   const onClick = (event) => {
     navigate(event);
