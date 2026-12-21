@@ -223,6 +223,7 @@ test("shows none of the results left on the way home while the next search loads
 
   await searchFor(page, "Boden");
 
+  await expect(page.getByRole("progressbar")).toBeVisible();
   await expect(announcement(page)).toHaveText("Suche läuft …");
   await expect(resultCount(page)).toHaveCount(0);
   await expect(modelLinks(page)).toHaveCount(0);

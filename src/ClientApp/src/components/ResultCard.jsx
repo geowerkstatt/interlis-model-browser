@@ -1,17 +1,5 @@
 import { Link as RouterLink } from "react-router";
-import {
-  Box,
-  Card,
-  CardActions,
-  CardContent,
-  CardHeader,
-  Chip,
-  Link,
-  Skeleton,
-  Stack,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { Box, Card, CardActions, CardContent, CardHeader, Chip, Link, Stack, Tooltip, Typography } from "@mui/material";
 import HubRoundedIcon from "@mui/icons-material/HubRounded";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
@@ -140,29 +128,5 @@ function ModelFile({ model }) {
     <Typography variant="monoS" sx={{ ...fileLayout, color: "text.secondary" }}>
       {content}
     </Typography>
-  );
-}
-
-/** A result card in grey shapes, shown while the search loads. */
-export function ResultCardPlaceholder() {
-  return (
-    <Card component="li" variant="result">
-      <CardHeader
-        disableTypography
-        title={<Skeleton sx={{ typography: "monoL", width: "40%" }} />}
-        action={<Skeleton variant="rounded" width={88} height={22} sx={badgeLayout} />}
-      />
-      <CardContent>
-        {[60, 40, 70, 40].map((width, index) => (
-          <div key={index}>
-            <Skeleton sx={{ typography: "caption", width: "50%" }} />
-            <Skeleton sx={{ typography: "body2", width: `${width}%` }} />
-          </div>
-        ))}
-      </CardContent>
-      <CardActions>
-        <Skeleton sx={{ typography: "monoS", width: "50%" }} />
-      </CardActions>
-    </Card>
   );
 }

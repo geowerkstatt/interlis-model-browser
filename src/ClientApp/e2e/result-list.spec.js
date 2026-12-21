@@ -182,7 +182,7 @@ test("shows long values and file paths whole, on more lines", async ({ page }) =
   }
 });
 
-test("shows placeholder cards while the search loads", async ({ page }) => {
+test("shows a spinner while the search loads and tells screen readers", async ({ page }) => {
   let releaseResponse;
   const responseHeld = new Promise((resolve) => (releaseResponse = resolve));
   await mockApi(page, {
@@ -196,15 +196,15 @@ test("shows placeholder cards while the search loads", async ({ page }) => {
   await searchFor(page, "Wasser");
 
   await expect(announcement(page)).toHaveText("Suche läuft …");
-  // The placeholders are grey shapes that screen readers skip; the announcement tells them that the search runs.
-  await expect(page.locator('ol[aria-hidden="true"] > li')).toHaveCount(3);
-  await expect(page.locator(".MuiSkeleton-root").first()).toBeVisible();
-  await expect(resultCards(page)).toHaveCount(0);
+  await expect(page.getByRole("progressbar", { name: "Suche läuft …" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tabelle" })).toHaveCount(0);
+  await expect(page.getByRole("listitem")).toHaveCount(0);
 
   releaseResponse();
 
   await expect(resultCards(page)).toHaveCount(10);
-  await expect(page.locator(".MuiSkeleton-root")).toHaveCount(0);
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(announcement(page)).toHaveText("12 Modelle gefunden");
 });
 

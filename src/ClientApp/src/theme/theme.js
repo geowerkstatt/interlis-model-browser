@@ -781,12 +781,6 @@ const themeOptions = {
     MuiCardActions: {
       defaultProps: { disableSpacing: true },
     },
-    // Placeholders while content loads. They pulse unless the reader asks for reduced motion.
-    MuiSkeleton: {
-      styleOverrides: {
-        root: { backgroundColor: color.border.default },
-      },
-    },
     MuiDialog: {
       styleOverrides: {
         paper: { borderRadius: radius.md },

@@ -5,8 +5,8 @@ import {
   Box,
   Button,
   Chip,
+  CircularProgress,
   Pagination,
-  Skeleton,
   Stack,
   ToggleButton,
   ToggleButtonGroup,
@@ -21,7 +21,7 @@ import ViewListRoundedIcon from "@mui/icons-material/ViewListRounded";
 import ViewColumnIcon from "@mui/icons-material/ViewColumn";
 import { useTranslation } from "react-i18next";
 import { Filter } from "./Filter";
-import { ResultCard, ResultCardPlaceholder } from "./ResultCard";
+import { ResultCard } from "./ResultCard";
 import { filterModels, hasResultFilter, readResultFilter } from "./ResultFilter";
 import {
   LIST_PAGE_SIZE,
@@ -47,7 +47,6 @@ function ColumnsToolbar() {
 }
 
 const FILTER_PANEL_ID = "result-filter";
-const PLACEHOLDER_CARDS = 3;
 const noModels = [];
 
 // The header row: the heading and the view tools, which move below it when both do not fit beside each other. It is at
@@ -259,59 +258,54 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   return (
     <Box sx={{ pb: 16 }}>
       {announcer && createPortal(announcement, announcer)}
-      <Box sx={headerLayout}>
-        <Box sx={{ flex: "1 1 auto" }}>
-          {isLoading ? (
-            <Skeleton sx={{ typography: "h4", width: 260, maxWidth: "100%" }} />
-          ) : (
+      {isLoading ? (
+        <Box sx={{ mt: 20 }}>
+          <CircularProgress aria-label={t("searching")} />
+        </Box>
+      ) : (
+        <Box sx={headerLayout}>
+          <Box sx={{ flex: "1 1 auto" }}>
             <Typography ref={heading} component="h1" variant="h4" tabIndex={-1} sx={headingLayout}>
               {title}
             </Typography>
+          </Box>
+          {models && (
+            <Box sx={toolsLayout}>
+              <ToggleButtonGroup
+                exclusive
+                aria-label={t("results-view")}
+                value={showsTable ? TABLE_VIEW : "list"}
+                onChange={changeView}
+              >
+                <ToggleButton value="list">
+                  <ViewListRoundedIcon />
+                  {t("list-view")}
+                </ToggleButton>
+                <ToggleButton value={TABLE_VIEW}>
+                  <TableRowsRoundedIcon />
+                  {t("grid-view")}
+                </ToggleButton>
+              </ToggleButtonGroup>
+              {canFilter && (
+                <Button
+                  ref={filterButton}
+                  variant="outlined"
+                  startIcon={<FilterAltRoundedIcon />}
+                  aria-expanded={isFilterOpen}
+                  aria-controls={isFilterOpen ? FILTER_PANEL_ID : undefined}
+                  onClick={() => setIsFilterOpen((isOpen) => !isOpen)}
+                >
+                  {t("filter")}
+                </Button>
+              )}
+            </Box>
           )}
         </Box>
-        {models && (
-          <Box sx={toolsLayout}>
-            <ToggleButtonGroup
-              exclusive
-              aria-label={t("results-view")}
-              value={showsTable ? TABLE_VIEW : "list"}
-              onChange={changeView}
-            >
-              <ToggleButton value="list">
-                <ViewListRoundedIcon />
-                {t("list-view")}
-              </ToggleButton>
-              <ToggleButton value={TABLE_VIEW}>
-                <TableRowsRoundedIcon />
-                {t("grid-view")}
-              </ToggleButton>
-            </ToggleButtonGroup>
-            {canFilter && (
-              <Button
-                ref={filterButton}
-                variant="outlined"
-                startIcon={<FilterAltRoundedIcon />}
-                aria-expanded={isFilterOpen}
-                aria-controls={isFilterOpen ? FILTER_PANEL_ID : undefined}
-                onClick={() => setIsFilterOpen((isOpen) => !isOpen)}
-              >
-                {t("filter")}
-              </Button>
-            )}
-          </Box>
-        )}
-      </Box>
+      )}
       {canFilter && isFilterOpen && (
         <Filter id={FILTER_PANEL_ID} models={models} repositoryTree={repositoryTree} onClose={closeFilter} />
       )}
       {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
-      {isLoading && (
-        <Box component="ol" aria-hidden="true" sx={listLayout}>
-          {Array.from({ length: PLACEHOLDER_CARDS }, (_, index) => (
-            <ResultCardPlaceholder key={index} />
-          ))}
-        </Box>
-      )}
       {filteredModels.length > 0 && showsTable && (
         <Box sx={{ bgcolor: "background.paper", marginTop: 8 }}>
           <DataGrid
