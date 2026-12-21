@@ -1,7 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
-import { clearButton, homeLink, modelLinks, resultCount, searchFor, searchInput } from "./support/ui.js";
+import {
+  clearButton,
+  homeLink,
+  modelLinks,
+  announcement,
+  resultCards,
+  resultCount,
+  searchFor,
+  searchInput,
+} from "./support/ui.js";
 
 // Exact name match first, then direct matches before dependsOnModel matches, each newest first.
 const firstPage = [
@@ -122,22 +131,31 @@ test("adds no history entry when the same search is made again", async ({ page }
   await expect(page).toHaveURL(/:44416\/$/);
 });
 
-test("shows zero models when nothing matches", async ({ page }) => {
+test("shows zero models and a hint when nothing matches", async ({ page }) => {
   await mockApi(page, { search: () => ({ status: 204 }) });
   await page.goto("/");
 
   await searchFor(page, "Nichts");
 
+  const hint = "Versuchen Sie es mit einem anderen Suchbegriff.";
   await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
+  await expect(page.getByText(hint, { exact: true })).toBeVisible();
+  await expect(announcement(page)).toHaveText(`0 Modelle gefunden. ${hint}`);
+  await expect(resultCards(page)).toHaveCount(0);
 });
 
-test("shows zero models when the search fails on the server twice", async ({ page }) => {
+test("says that the search failed when it fails on the server twice", async ({ page }) => {
   const requests = await mockApi(page, { search: () => ({ status: 500 }) });
   await page.goto("/");
 
   await searchFor(page, "Wasser");
 
-  await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
+  const hint = "Die Modelle konnten nicht geladen werden. Bitte versuchen Sie es später noch einmal.";
+  await expect(page.getByRole("heading", { level: 1, name: "Suche fehlgeschlagen" })).toBeVisible();
+  await expect(page.getByText(hint, { exact: true })).toBeVisible();
+  await expect(announcement(page)).toHaveText(`Suche fehlgeschlagen. ${hint}`);
+  await expect(resultCount(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tabelle" })).toHaveCount(0);
   expect(requests.search).toHaveLength(2);
 });
 
@@ -160,7 +178,7 @@ test("does not try a search again that the server rejected as a bad request", as
 
   await searchFor(page, "Wasser");
 
-  await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
+  await expect(page.getByRole("heading", { level: 1, name: "Suche fehlgeschlagen" })).toBeVisible();
   expect(requests.search).toHaveLength(1);
 });
 
@@ -205,8 +223,9 @@ test("shows none of the results left on the way home while the next search loads
 
   await searchFor(page, "Boden");
 
-  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(announcement(page)).toHaveText("Suche läuft …");
   await expect(resultCount(page)).toHaveCount(0);
+  await expect(modelLinks(page)).toHaveCount(0);
   releaseResponse();
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
 });

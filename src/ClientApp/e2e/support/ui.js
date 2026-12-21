@@ -22,7 +22,20 @@ export async function searchFor(page, text) {
 /** The heading with the number of listed models, for example "12 Modelle gefunden". */
 export const resultCount = (page) => page.getByRole("heading", { name: /gefunden$/ });
 
+/** The status region through which the page tells screen readers about the results, for example "12 Modelle gefunden". */
+export const announcement = (page) => page.getByRole("status");
+
 /** The links to the detail pages of the listed models, in the order the list shows them. */
 export const modelLinks = (page) => page.getByRole("link").and(page.locator('[href*="/detail/"]'));
 
-export const openFilter = (page) => page.getByRole("button", { name: "Filter", exact: true }).click();
+/** The cards of the result list: items headed by their model name. */
+export const resultCards = (page) =>
+  page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2 }) });
+
+/** The button that opens and closes the filter panel. */
+export const filterButton = (page) => page.getByRole("button", { name: "Filter", exact: true });
+
+/** The filter panel, a region named by its title. */
+export const filterPanel = (page) => page.getByRole("region", { name: "Filter", exact: true });
+
+export const openFilter = (page) => filterButton(page).click();

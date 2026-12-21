@@ -84,7 +84,7 @@ test("shows the home page again through the app name", async ({ page }) => {
 test("leads back to the home page from a failed search of all models", async ({ page }) => {
   await mockApi(page, { search: () => ({ status: 500 }) });
   await page.goto("/?query=");
-  await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
+  await expect(page.getByRole("heading", { level: 1, name: "Suche fehlgeschlagen" })).toBeVisible();
 
   await homeLink(page).click();
 

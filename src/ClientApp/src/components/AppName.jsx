@@ -1,22 +1,11 @@
 import { Box, Paper, Typography } from "@mui/material";
 import interlisLogo from "../img/interlis-logo.svg";
 import { HomeLink } from "./HomeLink";
+import { visuallyHidden } from "./visuallyHidden";
 
-// Below this window width "INTERLIS" no longer fits beside the app bar actions in German, their widest language.
+// Below this window width "INTERLIS" no longer fits beside the app bar actions in German, their widest language. The
+// hidden parts stay for screen readers, so they always announce the whole name.
 const narrowestWindowForName = "@media (max-width: 371.95px)";
-
-// Out of sight but still read by screen readers, so they always announce the whole name.
-const visuallyHidden = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  margin: "-1px",
-  padding: 0,
-  border: 0,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-};
 
 const homeLinkLayout = {
   display: "flex",

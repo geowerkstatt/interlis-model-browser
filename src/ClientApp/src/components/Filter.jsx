@@ -4,17 +4,18 @@ import {
   Autocomplete,
   Box,
   Button,
+  Card,
+  CardHeader,
   Checkbox,
   FormGroup,
   FormControlLabel,
   IconButton,
-  Paper,
-  Stack,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import { useTranslation } from "react-i18next";
 import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { TreeItem } from "@mui/x-tree-view/TreeItem";
@@ -54,11 +55,20 @@ const allNames = (repository) => [repository.name, ...repository.subsidiarySites
 /** The label of a repository in the panel; its ilisite name often differs, so the panel sorts by this instead. */
 const hostnameOf = (repository) => new URL(repository.uri).hostname;
 
+// The groups of filters sit in rows 48 px apart and wrap onto lines of their own where a row is too narrow.
+const rowLayout = { display: "flex", flexWrap: "wrap", rowGap: 6, columnGap: 12 };
+const columnLayout = { display: "flex", flexDirection: "column", gap: 2, flexGrow: 0, flexShrink: 1, minWidth: 0 };
+// Each date keeps its label beside it when the range wraps.
+const dateRangeLayout = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 3 };
+const dateLayout = { display: "flex", alignItems: "center", gap: 3 };
+const dateFieldWidth = 180;
+
 /**
- * The filter panel. It shows the filter of the URL (ResultFilter.js) and writes every change there at once. A change
- * replaces the history entry, so the back button leaves the search instead of undoing filters one by one.
+ * The filter panel, a section with the given id. It shows the filter of the URL (ResultFilter.js) and writes every
+ * change there at once. A change replaces the history entry, so the back button leaves the search instead of undoing
+ * filters one by one.
  */
-export function Filter({ models, repositoryTree, onClose }) {
+export function Filter({ id, models, repositoryTree, onClose }) {
   const { t } = useTranslation("common");
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = readResultFilter(searchParams);
@@ -111,6 +121,7 @@ export function Filter({ models, repositoryTree, onClose }) {
 
   const dateField = (param) => (
     <DatePicker
+      sx={{ width: dateFieldWidth }}
       value={unfinishedDate(param) ?? (filter[param] ? dayjs(filter[param]) : null)}
       onChange={(date, { validationError }) => {
         const isFinished = date === null || (validationError === null && date.isValid());
@@ -123,27 +134,25 @@ export function Filter({ models, repositoryTree, onClose }) {
   );
 
   return (
-    <Paper sx={{ padding: 6, marginTop: 4, bgcolor: "action.hover" }}>
-      <Stack direction="row" sx={{ mb: 10, alignItems: "flex-start", justifyContent: "flex-start" }}>
-        {hasResultFilter(searchParams) && (
-          <Button onClick={reset} variant="text">
-            {t("reset")}
-          </Button>
-        )}
-        <Box sx={{ flexGrow: 1 }}></Box>
-        <IconButton onClick={onClose}>
-          <CloseIcon />
-        </IconButton>
-      </Stack>
-      <Stack direction="row" spacing={4} sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-        <Box>
-          <Typography variant="h6"> {t("model-repositories")}</Typography>
-          <SimpleTreeView sx={{ marginLeft: -4 }} expandedItems={allNames(repositoryTree)}>
-            {renderTree(repositoryTree)}
-          </SimpleTreeView>
+    <Card id={id} component="section" variant="panel" aria-labelledby={`${id}-title`} sx={{ mt: 6 }}>
+      <CardHeader
+        title={t("filter")}
+        slotProps={{ title: { id: `${id}-title`, component: "h2" } }}
+        action={
+          <Tooltip title={t("close")}>
+            <IconButton onClick={onClose}>
+              <CloseRoundedIcon />
+            </IconButton>
+          </Tooltip>
+        }
+      />
+      <Box sx={rowLayout}>
+        <Box sx={{ ...columnLayout, flexBasis: 300 }}>
+          <SectionHeading>{t("model-repositories")}</SectionHeading>
+          <SimpleTreeView expandedItems={allNames(repositoryTree)}>{renderTree(repositoryTree)}</SimpleTreeView>
         </Box>
-        <Box>
-          <Typography variant="h6">{t("issuer")}</Typography>
+        <Box sx={{ ...columnLayout, flexBasis: 460 }}>
+          <SectionHeading>{t("issuer")}</SectionHeading>
           <OptionGroup
             options={options.issuers}
             excluded={filter.excludedIssuers}
@@ -151,63 +160,80 @@ export function Filter({ models, repositoryTree, onClose }) {
             listSx={{ maxHeight: 900, overflowY: "auto", overflowX: "hidden" }}
           />
         </Box>
-        <Box>
-          {options.schemaLanguages.length > 0 && (
-            <>
-              <Typography variant="h6"> {t("schema-language")}</Typography>
-              <OptionGroup
-                options={options.schemaLanguages}
-                excluded={filter.excludedSchemaLanguages}
-                label={(schemaLanguage) => SchemaLanguages[schemaLanguage]}
-                onChange={(excluded) => changeFilter({ [ResultFilterParams.ExcludedSchemaLanguages]: excluded })}
+        {options.schemaLanguages.length > 0 && (
+          <Box sx={{ ...columnLayout, flexBasis: 200 }}>
+            <SectionHeading>{t("schema-language")}</SectionHeading>
+            <OptionGroup
+              options={options.schemaLanguages}
+              excluded={filter.excludedSchemaLanguages}
+              label={(schemaLanguage) => SchemaLanguages[schemaLanguage]}
+              onChange={(excluded) => changeFilter({ [ResultFilterParams.ExcludedSchemaLanguages]: excluded })}
+            />
+          </Box>
+        )}
+      </Box>
+      <Box sx={{ ...rowLayout, pt: 6, borderTop: 1, borderColor: "border.default" }}>
+        <Box sx={{ ...columnLayout, flexBasis: 348 }}>
+          <SectionHeading>{t("referenced-models")}</SectionHeading>
+          <Autocomplete
+            multiple
+            // A model name from a shared link stays shown even when this result references no such model.
+            options={sorted([...options.referencedModels, ...filter.referencedModels])}
+            noOptionsText={t("no-depends-on-model")}
+            value={filter.referencedModels}
+            onChange={(event, referencedModels) =>
+              changeFilter({ [ResultFilterParams.ReferencedModels]: referencedModels })
+            }
+            renderInput={(params) => <TextField {...params} type="text" placeholder={t("model-name")} />}
+          />
+          {options.hasReferencedModelResults && (
+            <FormGroup>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={filter.hideReferencedModelResults}
+                    onChange={(event) =>
+                      changeFilter({ [ResultFilterParams.HideReferencedModelResults]: event.target.checked })
+                    }
+                  />
+                }
+                label={t("hide-results-for-depends-on-models")}
               />
-            </>
+            </FormGroup>
           )}
         </Box>
-      </Stack>
-      <Box>
-        {options.hasReferencedModelResults && (
-          <FormGroup>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={filter.hideReferencedModelResults}
-                  onChange={(event) =>
-                    changeFilter({ [ResultFilterParams.HideReferencedModelResults]: event.target.checked })
-                  }
-                />
-              }
-              label={t("hide-results-for-depends-on-models")}
-            />
-          </FormGroup>
-        )}
-        <Typography variant="h6" sx={{ mt: 16 }}>
-          {t("referenced-models")}
-        </Typography>
-        <Autocomplete
-          multiple
-          // A model name from a shared link stays shown even when this result references no such model.
-          options={sorted([...options.referencedModels, ...filter.referencedModels])}
-          noOptionsText={t("no-depends-on-model")}
-          value={filter.referencedModels}
-          onChange={(event, referencedModels) =>
-            changeFilter({ [ResultFilterParams.ReferencedModels]: referencedModels })
-          }
-          renderInput={(params) => (
-            <TextField {...params} type="text" variant="standard" placeholder={t("model-name")} />
-          )}
-        />
-        <Typography variant="h6" sx={{ mt: 16 }}>
-          {t("last-updated")}
-        </Typography>
-        <Stack direction="row" spacing={4} sx={{ alignItems: "baseline" }}>
-          <Typography>{t("from")}</Typography>
-          {dateField(ResultFilterParams.UpdatedFrom)}
-          <Typography>{t("to")}</Typography>
-          {dateField(ResultFilterParams.UpdatedTo)}
-        </Stack>
+        <Box sx={{ ...columnLayout, flexBasis: 460 }}>
+          <SectionHeading>{t("last-updated")}</SectionHeading>
+          <Box sx={dateRangeLayout}>
+            <Box sx={dateLayout}>
+              <Typography sx={{ color: "text.secondary" }}>{t("from")}</Typography>
+              {dateField(ResultFilterParams.UpdatedFrom)}
+            </Box>
+            <Box sx={dateLayout}>
+              <Typography sx={{ color: "text.secondary" }}>{t("to")}</Typography>
+              {dateField(ResultFilterParams.UpdatedTo)}
+            </Box>
+          </Box>
+        </Box>
       </Box>
-    </Paper>
+      {/* Filters apply as soon as they change, so the panel needs no button to apply them, only one to undo them. */}
+      {hasResultFilter(searchParams) && (
+        <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+          <Button onClick={reset} variant="text">
+            {t("reset")}
+          </Button>
+        </Box>
+      )}
+    </Card>
+  );
+}
+
+/** The heading of a group of filters. */
+function SectionHeading({ children }) {
+  return (
+    <Typography component="h3" variant="subtitle2" sx={{ color: "text.secondary" }}>
+      {children}
+    </Typography>
   );
 }
 
@@ -235,8 +261,12 @@ function OptionGroup({ options, excluded, label = (option) => option, onChange, 
       </FormGroup>
       <Box sx={listSx}>
         {options.map((option) => (
-          <FormGroup sx={{ marginLeft: 4 }} key={option}>
+          // Indented to the text of "all"; a label too long for the column ends in an ellipsis, with the whole text on
+          // hover and as the checkbox's name.
+          <FormGroup sx={{ marginLeft: 7 }} key={option}>
             <FormControlLabel
+              sx={{ maxWidth: "100%", "& .MuiFormControlLabel-label": { minWidth: 0 } }}
+              slotProps={{ typography: { noWrap: true, title: label(option) } }}
               control={
                 <Checkbox
                   checked={!excluded.includes(option)}
