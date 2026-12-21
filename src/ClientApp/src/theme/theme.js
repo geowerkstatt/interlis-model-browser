@@ -18,7 +18,10 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  * - <Autocomplete size="large"> is the search field with its suggestions; its buttons go into the input's end
  *   adornment.
  * - Chips: filled for model tags, outlined for clickable model names, color="primary" for the schema language.
- * - ToggleButtonGroup is the segmented control of the result views.
+ * - ToggleButtonGroup is the segmented control of the result views. An outlined button with aria-expanded="true" shows
+ *   the panel it opens as open.
+ * - <Card variant="result"> is a result card: CardHeader, CardContent as a <dl> of facts and CardActions in a footer.
+ *   The link in it marked data-card-link opens the whole card. <Card variant="panel"> is a panel with a CardHeader.
  */
 export function createAppTheme(...localeBundles) {
   return createTheme(themeOptions, ...localeBundles);
@@ -81,6 +84,19 @@ const stickySearch = {
   height: stickySearchHeight,
   scrollMargin: { xs: stickySearchHeight.xs + space[2], sm: stickySearchHeight.sm + space[2] },
 };
+
+// The result card (Card variant="result"): its padding, 16 px all round on phones, the gap between header, facts and
+// footer, and the widths of the four fact columns once they sit in one row.
+const resultCard = {
+  padding: `${px(space[5])} ${px(space[6])} ${px(space[4])}`,
+  phonePadding: space[4],
+  gap: space[4],
+  factColumns: "minmax(0, 1fr) 120px 300px 140px",
+  factGap: space[6],
+  footerGap: space[3],
+};
+// The filter panel (Card variant="panel").
+const panel = { padding: space[6], gap: space[6], phonePadding: space[4] };
 
 // MUI's breakpoints.down("sm"): phones, where the hero title shrinks to fit.
 const smallScreen = "@media (max-width: 599.95px)";
@@ -227,6 +243,12 @@ const themeOptions = {
                 backgroundColor: color.surface.default,
                 borderColor: color.border.strong,
                 "&:hover": { backgroundColor: color.surface.canvas, borderColor: color.text.muted },
+                // A button that opens a panel, such as the result filter, while the panel is open.
+                '&[aria-expanded="true"], &[aria-expanded="true"]:hover': {
+                  color: color.primary.default,
+                  backgroundColor: color.primary.subtle,
+                  borderColor: color.primary.default,
+                },
               },
             },
             {
@@ -238,6 +260,10 @@ const themeOptions = {
               style: { "&:hover": { backgroundColor: color.overlay.inverseSubtle } },
             },
           ],
+        },
+        // The leading icon sits at the button's padding, 8 px before the label.
+        startIcon: {
+          variants: [{ props: { size: "medium" }, style: { marginLeft: 0 } }],
         },
       },
     },
@@ -633,12 +659,19 @@ const themeOptions = {
       },
     },
 
+    // The items 4 px apart, the first one at the start of the content.
+    MuiPagination: {
+      styleOverrides: {
+        ul: { gap: space[1] },
+      },
+    },
     MuiPaginationItem: {
       styleOverrides: {
         root: {
           ...text.labelM,
           minWidth: iconButton.default.size,
           height: iconButton.default.size,
+          margin: 0,
           borderRadius: radius.sm,
           color: color.text.default,
           "&:hover": { backgroundColor: color.primary.subtle },
@@ -672,8 +705,80 @@ const themeOptions = {
 
     MuiCard: {
       styleOverrides: {
-        root: { border: `1px solid ${color.border.default}`, borderRadius: radius.md },
+        root: ({ theme }) => ({
+          border: `1px solid ${color.border.default}`,
+          borderRadius: radius.md,
+          variants: [
+            // A result: a header with the model name, its marks and the schema badge, the facts as a <dl> in
+            // CardContent, and a footer of links in CardActions. Without the theme's shadow, as designed.
+            {
+              props: { variant: "result" },
+              style: {
+                position: "relative",
+                display: "flex",
+                flexDirection: "column",
+                gap: resultCard.gap,
+                padding: resultCard.phonePadding,
+                [theme.breakpoints.up("sm")]: { padding: resultCard.padding },
+                "& .MuiCardHeader-root": { padding: 0, alignItems: "flex-start", gap: space[3] },
+                "& .MuiCardHeader-content": { minWidth: 0 },
+                "& .MuiCardHeader-action": { margin: 0 },
+                // The facts stack on phones, take two columns on tablets and one row from md on.
+                "& .MuiCardContent-root, & .MuiCardContent-root:last-child": {
+                  display: "grid",
+                  gridTemplateColumns: "minmax(0, 1fr)",
+                  gap: `${px(space[3])} ${px(resultCard.factGap)}`,
+                  margin: 0,
+                  padding: 0,
+                  [theme.breakpoints.up("sm")]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+                  [theme.breakpoints.up("md")]: { gridTemplateColumns: resultCard.factColumns },
+                  "& dt": { ...text.labelS, marginBottom: 2, color: color.text.subtle },
+                  // A long value, such as an issuer's address, wraps anywhere instead of being cut off: the link cover
+                  // leaves no way to show a hidden rest on hover.
+                  "& dd": { ...text.bodyS, margin: 0, color: color.text.default, overflowWrap: "anywhere" },
+                },
+                "& .MuiCardActions-root": {
+                  flexWrap: "wrap",
+                  justifyContent: "space-between",
+                  gap: `${px(space[2])} ${px(resultCard.footerGap)}`,
+                  padding: `${px(space[3])} 0 0`,
+                  borderTop: `1px solid ${color.border.default}`,
+                },
+                // The card's main link covers the whole card, so a click anywhere on it, also with Ctrl or the middle
+                // button, is a click on that link, and its focus ring goes round the card. Other links in the card lie
+                // above the cover and stay links of their own.
+                "&:has([data-card-link])": {
+                  "&:hover": { borderColor: color.border.strong },
+                  "&:hover [data-card-link]": { textDecoration: "underline" },
+                  "&:has([data-card-link]:focus-visible)": theme.focusVisible,
+                },
+                "& [data-card-link]": {
+                  "&::after": { content: '""', position: "absolute", inset: 0 },
+                  "&:focus-visible": { outline: "none" },
+                },
+                "& a:not([data-card-link]), & button": { position: "relative", zIndex: 1 },
+              },
+            },
+            // A panel of controls below a CardHeader with its title and close button.
+            {
+              props: { variant: "panel" },
+              style: {
+                display: "flex",
+                flexDirection: "column",
+                gap: panel.gap,
+                padding: panel.phonePadding,
+                borderRadius: radius.lg,
+                [theme.breakpoints.up("sm")]: { padding: panel.padding },
+                "& .MuiCardHeader-root": { padding: 0 },
+                "& .MuiCardHeader-action": { margin: 0, alignSelf: "center" },
+              },
+            },
+          ],
+        }),
       },
+    },
+    MuiCardActions: {
+      defaultProps: { disableSpacing: true },
     },
     MuiDialog: {
       styleOverrides: {

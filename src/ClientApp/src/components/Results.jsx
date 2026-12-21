@@ -1,23 +1,27 @@
 import { useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
-import { Box, Button, ButtonGroup, Chip, Pagination, Stack, Tooltip, Typography } from "@mui/material";
-import CloudQueueIcon from "@mui/icons-material/CloudQueue";
-import SellIcon from "@mui/icons-material/Sell";
-import EditIcon from "@mui/icons-material/Edit";
-import InfoIcon from "@mui/icons-material/Info";
-import RestoreIcon from "@mui/icons-material/Restore";
-import FilterAltIcon from "@mui/icons-material/FilterAlt";
-import FlagIcon from "@mui/icons-material/Flag";
-import TitleIcon from "@mui/icons-material/Title";
-import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
+import {
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Pagination,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import FilterAltRoundedIcon from "@mui/icons-material/FilterAltRounded";
 import HubIcon from "@mui/icons-material/Hub";
 import MailIcon from "@mui/icons-material/Mail";
-import ViewListIcon from "@mui/icons-material/ViewList";
-import GridViewIcon from "@mui/icons-material/GridView";
+import TableRowsRoundedIcon from "@mui/icons-material/TableRowsRounded";
+import ViewListRoundedIcon from "@mui/icons-material/ViewListRounded";
 import ViewColumnIcon from "@mui/icons-material/ViewColumn";
 import { useTranslation } from "react-i18next";
 import { Filter } from "./Filter";
-import { SchemaLanguages } from "./SchemaLanguages";
+import { ResultCard } from "./ResultCard";
 import { filterModels, hasResultFilter, readResultFilter } from "./ResultFilter";
 import {
   LIST_PAGE_SIZE,
@@ -42,29 +46,62 @@ function ColumnsToolbar() {
   );
 }
 
-/** Links to the detail page of a model. The link carries the current search, which is the detail page's way back. */
+const FILTER_PANEL_ID = "result-filter";
+const noModels = [];
+
+// The header row: the heading and the view tools, which move below it when both do not fit beside each other. It is at
+// least as tall as the tools are designed, 42 px, so the heading sits centered on a whole pixel.
+const headerLayout = {
+  minHeight: 42,
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 3,
+};
+const headingLayout = (theme) => ({ "&:focus-visible": theme.focusVisible });
+const toolsLayout = { display: "flex", flexWrap: "wrap", gap: 3 };
+const listLayout = { display: "flex", flexDirection: "column", gap: 3, listStyle: "none", m: 0, mt: 6, p: 0 };
+
+/** Where the detail page of a model is. It carries the current search, which is the detail page's way back. */
+const detailLocation = (model, searchParams) => ({
+  pathname: `/detail/${model.mD5}/${model.name}`,
+  search: `?${searchParams}`,
+});
+
+/** Links to the detail page of a model. */
 function DetailLink({ model, style }) {
   const [searchParams] = useSearchParams();
   return (
-    <Link style={style} to={{ pathname: `/detail/${model.mD5}/${model.name}`, search: `?${searchParams}` }}>
+    <Link style={style} to={detailLocation(model, searchParams)}>
       {model.name}
     </Link>
   );
 }
 
-export function Results({ models, repositoryTree }) {
+/**
+ * The results of a search: their number, the view tools, the filter panel and the models as a list of cards or as a
+ * table, one page at a time. `models` is null while the search loads, `failed` tells that it failed. What a screen
+ * reader should hear without moving its focus, that the search runs, the number of models and any hint, goes into
+ * `announcer`, the element of a status region that stays on the page.
+ */
+export function Results({ models, repositoryTree, failed, announcer }) {
   const { t } = useTranslation("common");
   const [searchParams, setSearchParams] = useSearchParams();
+  const isLoading = models === null && !failed;
   // The panel lists the repositories of the tree, which a search without matches does not have.
   const canFilter = searchParams.get(SearchParams.HideFilter) !== "true" && !!repositoryTree;
   // Opening and closing the panel changes no result, so it is no part of the URL. A URL with panel filters opens it.
   const [isFilterOpen, setIsFilterOpen] = useState(() => hasResultFilter(searchParams));
   const heading = useRef(null);
+  const filterButton = useRef(null);
   // Without the panel nothing could show or remove its filters, so they do not apply.
-  const filteredModels = useMemo(
-    () => (canFilter ? filterModels(models, repositoryTree, readResultFilter(searchParams)) : models),
-    [canFilter, models, repositoryTree, searchParams],
-  );
+  const filteredModels = useMemo(() => {
+    if (!models) {
+      return noModels;
+    }
+    return canFilter ? filterModels(models, repositoryTree, readResultFilter(searchParams)) : models;
+  }, [canFilter, models, repositoryTree, searchParams]);
 
   const showsTable = searchParams.get(SearchParams.View) === TABLE_VIEW;
   const pageSize = showsTable ? readTablePageSize(searchParams) : LIST_PAGE_SIZE;
@@ -198,153 +235,140 @@ export function Results({ models, repositoryTree }) {
     [t],
   );
 
+  // The close button leaves with the panel, so the focus goes back to the button that opens it.
+  const closeFilter = () => {
+    setIsFilterOpen(false);
+    filterButton.current?.focus();
+  };
+
+  // The shown view stays chosen when clicked again, which gives null.
+  const changeView = (event, view) => {
+    if (view) {
+      showTable(view === TABLE_VIEW);
+    }
+  };
+
+  const title = failed
+    ? t("search-failed")
+    : `${filteredModels.length} ${t("models-found", { count: filteredModels.length })}`;
+  const hint = hintOf(models, filteredModels, failed, t);
+  // Changes with the number of models, for example when a filter changes, but not with the page or the view.
+  const announcement = isLoading ? t("searching") : [title, hint].filter(Boolean).join(". ");
+
   return (
-    <>
-      <Stack direction="row" spacing={4} sx={{ justifyContent: "space-between", alignItems: "flex-end" }}>
-        <Typography
-          ref={heading}
-          variant="h4"
-          tabIndex={-1}
-          sx={(theme) => ({ mt: 12, ml: 2, flexGrow: 1, "&:focus-visible": theme.focusVisible })}
-        >
-          {filteredModels.length + " " + t("models-found", { count: filteredModels.length })}
-        </Typography>
-        <ButtonGroup>
-          <Button startIcon={<ViewListIcon />} onClick={() => showTable(false)}>
-            {t("list-view")}
-          </Button>
-          <Button startIcon={<GridViewIcon />} onClick={() => showTable(true)}>
-            {t("grid-view")}
-          </Button>
-        </ButtonGroup>
-        {canFilter && !isFilterOpen && (
-          <Button variant="outlined" startIcon={<FilterAltIcon />} onClick={() => setIsFilterOpen(true)}>
-            {t("filter")}
-          </Button>
-        )}
-      </Stack>
-      {canFilter && isFilterOpen && (
-        <Filter models={models} repositoryTree={repositoryTree} onClose={() => setIsFilterOpen(false)} />
-      )}
-      {showsTable ? (
-        <Box sx={{ bgcolor: "background.paper", marginBottom: 16, marginTop: 8 }}>
-          {filteredModels.length > 0 && (
-            <DataGrid
-              rows={filteredModels}
-              columns={resultTableColumns}
-              paginationModel={{ page: page - 1, pageSize }}
-              onPaginationModelChange={changeTablePagination}
-              pageSizeOptions={TABLE_PAGE_SIZES}
-              disableColumnMenu
-              disableColumnFilter
-              disableDensitySelector
-              disableRowSelectionOnClick
-              initialState={{
-                columns: {
-                  columnVisibilityModel: Object.assign(
-                    {},
-                    ...resultTableColumns.map((c) => ({ [c.field]: c.initVisible ?? true })),
-                  ),
-                },
-              }}
-              showToolbar
-              slots={{ toolbar: ColumnsToolbar }}
-              sx={{
-                // disable cell selection style
-                ".MuiDataGrid-cell:focus": {
-                  outline: "none",
-                },
-              }}
-            />
-          )}
+    <Box sx={{ pb: 16 }}>
+      {announcer && createPortal(announcement, announcer)}
+      {isLoading ? (
+        <Box sx={{ mt: 20 }}>
+          <CircularProgress aria-label={t("searching")} />
         </Box>
       ) : (
-        <Box sx={{ width: "100%", bgcolor: "background.paper", marginBottom: 16 }}>
-          {filteredModels.slice((page - 1) * pageSize, page * pageSize).map((model) => (
-            <Box key={model.id} direction="column" sx={{ mt: 12, alignItems: "flex-start" }}>
-              <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center" }}>
-                <Button sx={{ color: "text.primary", textTransform: "none" }}>
-                  <DetailLink
-                    model={model}
-                    style={{ color: "inherit", textDecoration: "inherit", fontSize: 20, margin: -1 }}
-                  />
-                </Button>
-                {model.isDependOnModelResult && (
-                  <Tooltip title={t("search-term-was-found-in-depends-on-model")}>
-                    <HubIcon sx={{ color: "text.secondary", fontSize: 16 }} />
-                  </Tooltip>
-                )}
-                {model.tags &&
-                  model.tags.map((tag) => tag.length > 0 && <Chip key={tag} sx={{ margin: 2 }} label={tag} />)}
-              </Stack>
-              <Stack
-                direction={{ xs: "column", sm: "column", md: "row" }}
-                sx={{
-                  alignItems: { xs: "flex-start", sm: "flex-start", md: "flex-end" },
-                  flexWrap: "wrap",
-                  color: "text.secondary",
-                }}
+        <Box sx={headerLayout}>
+          <Box sx={{ flex: "1 1 auto" }}>
+            <Typography ref={heading} component="h1" variant="h4" tabIndex={-1} sx={headingLayout}>
+              {title}
+            </Typography>
+          </Box>
+          {models && (
+            <Box sx={toolsLayout}>
+              <ToggleButtonGroup
+                exclusive
+                aria-label={t("results-view")}
+                value={showsTable ? TABLE_VIEW : "list"}
+                onChange={changeView}
               >
-                {!!model.title && (
-                  <Box sx={{ ml: 2, mt: 2 }}>
-                    <TitleIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                    {t("title")}: {model.title}
-                  </Box>
-                )}
-                <Box sx={{ ml: 2, mt: 2 }}>
-                  <SellIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                  {t("schema-language")}: {SchemaLanguages[model.schemaLanguage]}
-                </Box>
-                <Box sx={{ ml: 2, mt: 2 }}>
-                  <CloudQueueIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                  {t("model-repository")}: {model.modelRepository}
-                </Box>
-                <Box sx={{ ml: 2, mt: 2 }}>
-                  <FlagIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                  {t("latest-version")}: {model.version}
-                </Box>
-                <Box sx={{ ml: 2, mt: 2 }}>
-                  <EditIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                  {t("issuer")}: {model.issuer}
-                </Box>
-                {model.publishingDate && (
-                  <Box sx={{ ml: 2, mt: 2 }}>
-                    <RestoreIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                    {t("last-updated")}: {new Date(model.publishingDate).toLocaleDateString()}
-                  </Box>
-                )}
-                <Box sx={{ ml: 2, mt: 2 }}>
-                  <InsertDriveFileIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                  {t("file")}:{" "}
-                  {model.uri ? (
-                    <a href={model.uri} target="_blank" rel="noreferrer">
-                      {model.file}
-                    </a>
-                  ) : (
-                    model.file
-                  )}
-                </Box>
-                {model.furtherInformation && (
-                  <Box sx={{ ml: 2, mt: 2 }}>
-                    <InfoIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                    <a href={model.furtherInformation} target="_blank" rel="noreferrer">
-                      {t("more-information")}
-                    </a>
-                  </Box>
-                )}
-              </Stack>
+                <ToggleButton value="list">
+                  <ViewListRoundedIcon />
+                  {t("list-view")}
+                </ToggleButton>
+                <ToggleButton value={TABLE_VIEW}>
+                  <TableRowsRoundedIcon />
+                  {t("grid-view")}
+                </ToggleButton>
+              </ToggleButtonGroup>
+              {canFilter && (
+                <Button
+                  ref={filterButton}
+                  variant="outlined"
+                  startIcon={<FilterAltRoundedIcon />}
+                  aria-expanded={isFilterOpen}
+                  aria-controls={isFilterOpen ? FILTER_PANEL_ID : undefined}
+                  onClick={() => setIsFilterOpen((isOpen) => !isOpen)}
+                >
+                  {t("filter")}
+                </Button>
+              )}
             </Box>
-          ))}
+          )}
+        </Box>
+      )}
+      {canFilter && isFilterOpen && (
+        <Filter id={FILTER_PANEL_ID} models={models} repositoryTree={repositoryTree} onClose={closeFilter} />
+      )}
+      {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
+      {filteredModels.length > 0 && showsTable && (
+        <Box sx={{ bgcolor: "background.paper", marginTop: 8 }}>
+          <DataGrid
+            rows={filteredModels}
+            columns={resultTableColumns}
+            paginationModel={{ page: page - 1, pageSize }}
+            onPaginationModelChange={changeTablePagination}
+            pageSizeOptions={TABLE_PAGE_SIZES}
+            disableColumnMenu
+            disableColumnFilter
+            disableDensitySelector
+            disableRowSelectionOnClick
+            initialState={{
+              columns: {
+                columnVisibilityModel: Object.assign(
+                  {},
+                  ...resultTableColumns.map((c) => ({ [c.field]: c.initVisible ?? true })),
+                ),
+              },
+            }}
+            showToolbar
+            slots={{ toolbar: ColumnsToolbar }}
+            sx={{
+              // disable cell selection style
+              ".MuiDataGrid-cell:focus": {
+                outline: "none",
+              },
+            }}
+          />
+        </Box>
+      )}
+      {filteredModels.length > 0 && !showsTable && (
+        <>
+          <Box component="ol" sx={listLayout}>
+            {filteredModels.slice((page - 1) * pageSize, page * pageSize).map((model) => (
+              <ResultCard key={model.id} model={model} detailLocation={detailLocation(model, searchParams)} />
+            ))}
+          </Box>
           {pageCount > 1 && (
             <Pagination
-              sx={{ marginTop: 6 }}
+              aria-label={t("result-pages")}
+              sx={{ mt: 6 }}
               page={page}
               count={pageCount}
               onChange={(event, newPage) => showPage(newPage)}
             />
           )}
-        </Box>
+        </>
       )}
-    </>
+    </Box>
   );
+}
+
+/** What the results say besides their number: why they show no model, if so. Nothing while the search loads. */
+function hintOf(models, filteredModels, failed, t) {
+  if (failed) {
+    return t("search-failed-hint");
+  }
+  if (models === null) {
+    return "";
+  }
+  if (models.length === 0) {
+    return t("no-models-hint");
+  }
+  return filteredModels.length === 0 ? t("filtered-out-hint") : "";
 }

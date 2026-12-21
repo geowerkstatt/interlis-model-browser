@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Box, CircularProgress } from "@mui/material";
+import { Box } from "@mui/material";
 import { Results } from "./Results";
 import { SearchBand } from "./SearchBand";
 import { SearchField } from "./SearchField";
@@ -11,9 +11,8 @@ import { useOnHomeLink } from "./HomeLink";
 import { readFilters } from "./FilterValues";
 import { SearchParams, startSearch } from "./SearchParams";
 import { useLayoutSwitchMotion } from "./useLayoutSwitchMotion";
+import { visuallyHidden } from "./visuallyHidden";
 import { useLoadSearchResults, useSearchResults, useSuggestions } from "../queries";
-
-const noModels = [];
 
 // Without a search the page is the home page: the field sits in the middle under the intro, 800 px wide. With a search
 // it moves to the top and takes the full width above the results, in a band that sticks while they scroll. The home
@@ -62,14 +61,18 @@ export function Home() {
   const intro = useRef(null);
   const examples = useRef(null);
   const results = useRef(null);
+  // A status region that stays on the page from the start, so screen readers announce what the results put into it.
+  // A region that appears together with its text often stays silent.
+  const [announcer, setAnnouncer] = useState(null);
   const prepareLayoutSwitch = useLayoutSwitchMotion(isHome ? "home" : "results", {
     field: fieldFrame,
     parts: isHome ? { grid, intro, examples } : { results },
   });
 
-  // A failed search shows zero models, as a search without matches does. When only refreshing cached results
-  // failed, the query keeps them, and they stay on screen.
-  const models = searchResults.data?.models ?? (searchResults.isError ? noModels : null);
+  // The models are null while the search loads. When only refreshing cached results failed, the query keeps them, and
+  // they stay on screen instead of the failure.
+  const models = searchResults.data?.models ?? null;
+  const searchFailed = searchResults.isError && models === null;
 
   // The app name leads back to the home page: from the results with the switch animated, on the home page it clears the
   // typed text.
@@ -128,14 +131,15 @@ export function Home() {
       {isHome && <ExampleSearches ref={examples} onSearch={searchExample} />}
       {!isHome && (
         <Box ref={results} sx={resultsLayout}>
-          {searchResults.isLoading && (
-            <Box sx={{ mt: 20 }}>
-              <CircularProgress />
-            </Box>
-          )}
-          {models !== null && <Results models={models} repositoryTree={searchResults.data?.repositoryTree} />}
+          <Results
+            models={models}
+            repositoryTree={searchResults.data?.repositoryTree}
+            failed={searchFailed}
+            announcer={announcer}
+          />
         </Box>
       )}
+      <Box ref={setAnnouncer} role="status" sx={visuallyHidden} />
     </Box>
   );
 }
