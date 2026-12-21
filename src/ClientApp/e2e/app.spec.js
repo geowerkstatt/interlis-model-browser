@@ -22,7 +22,7 @@ for (const width of [320, 400]) {
 
     await expect(page.getByRole("banner")).toMatchAriaSnapshot(`
       - banner:
-        - text: INTERLIS Model Browser
+        - link "INTERLIS Model Browser"
     `);
   });
 }

@@ -10,9 +10,10 @@ const fade = { radiusX: 720, radiusY: 358.18, centerX: 720, centerY: 415.49 };
  * towards the edges. It fills the closest positioned ancestor, the main landmark, keeps the drawing centered on it
  * and lies behind the content. As a background image it stays out of the accessibility tree.
  */
-export function SurveyGrid() {
+export function SurveyGrid({ ref }) {
   return (
     <Box
+      ref={ref}
       sx={(theme) => {
         const canvas = theme.palette.background.default;
         const size = `${grid.width}px ${grid.height}px`;

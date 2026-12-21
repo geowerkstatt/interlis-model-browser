@@ -62,7 +62,7 @@ const inputPaddingBlock = (control.height - inputLineHeight) / 2;
 const smallInputPaddingBlock = (control.smallHeight - inputLineHeight) / 2;
 const buttonIcon = 20;
 // The search field, <Autocomplete size="large">, and its list of suggestions.
-const searchField = { height: 64, gap: space[3], icon: 24, resetButton: 40, listGap: 6, listPadding: 6 };
+const searchField = { height: 64, gap: space[3], icon: 24, clearButton: 40, listGap: 6, listPadding: 6 };
 const suggestion = { paddingBlock: 10, paddingInline: 14 };
 
 // MUI's breakpoints.down("sm"): phones, where the hero title shrinks to fit.
@@ -161,14 +161,17 @@ const themeOptions = {
   shadows,
   focusVisible: focusRing,
   elevation: { ...elevation },
-  motion: { ...motion },
+  // MUI's own transitions end at once for readers who ask the system for reduced motion, as the search animation does.
+  motion: { ...motion, reducedMotion: "system" },
   components: {
     MuiCssBaseline: {
-      styleOverrides: {
+      // Links take the focus ring MUI resolves for its controls, so on the navy app bar the app name link shows the
+      // light ring the AppBar gives the controls on it.
+      styleOverrides: (theme) => ({
         a: { color: color.primary.default },
-        "a:focus-visible": { ...focusRing, borderRadius: radius.xs },
+        "a:focus-visible": { ...theme.focusVisible, borderRadius: radius.xs },
         "code, kbd, pre, samp": { fontFamily: fontFamily.mono },
-      },
+      }),
     },
     // The design is flat: states show through color, keyboard focus through the theme's focus ring.
     MuiButtonBase: {
@@ -448,7 +451,7 @@ const themeOptions = {
         },
       },
     },
-    // size="large" is the search field: 64 px high with the search icon, the text, the reset button and the search
+    // size="large" is the search field: 64 px high with the search icon, the text, the clear button and the search
     // button in a row, and its suggestions in a list 6 px below it. It is laid out for freeSolo with disableClearable,
     // that is without MUI's popup and clear icons.
     MuiAutocomplete: {
@@ -482,7 +485,7 @@ const themeOptions = {
                   },
                   "&.Mui-focused .MuiInputAdornment-positionStart": { color: color.primary.default },
                   "& .MuiIconButton-root": {
-                    padding: (searchField.resetButton - iconButton.default.icon) / 2,
+                    padding: (searchField.clearButton - iconButton.default.icon) / 2,
                     color: color.text.subtle,
                   },
                 },

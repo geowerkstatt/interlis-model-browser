@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mockApi.js";
-import { homeTitle, resultCount, searchFor, searchInput } from "./support/ui.js";
+import { clearButton, homeLink, homeTitle, resultCount, searchFor, searchInput } from "./support/ui.js";
 
 const examples = (page) => page.getByRole("group", { name: "Beispiele" });
+const allModelsButton = (page) => page.getByRole("button", { name: "Alle Modelle anzeigen" });
 
 test("shows the home page without a search", async ({ page }) => {
   await mockApi(page);
@@ -12,10 +13,10 @@ test("shows the home page without a search", async ({ page }) => {
   await expect(homeTitle(page)).toBeVisible();
   await expect(examples(page).getByRole("button")).toHaveText([
     "Bodenbedeckung",
-    "GeometryCHLV95_V2",
     "NappesSouterraines",
     "Piani_trasporti_v1_0",
   ]);
+  await expect(allModelsButton(page)).toBeVisible();
   await expect(searchInput(page)).toHaveAttribute("placeholder", "Nach INTERLIS-Modellen suchen");
 });
 
@@ -42,27 +43,42 @@ test("searches for an example", async ({ page }) => {
   const requests = await mockApi(page);
   await page.goto("/");
 
-  await examples(page).getByRole("button", { name: "GeometryCHLV95_V2" }).click();
+  await examples(page).getByRole("button", { name: "NappesSouterraines" }).click();
 
-  await expect(page).toHaveURL(/\/\?query=GeometryCHLV95_V2$/);
+  await expect(page).toHaveURL(/\/\?query=NappesSouterraines$/);
   await expect(resultCount(page)).toBeVisible();
-  expect(requests.search.at(-1).get("query")).toBe("GeometryCHLV95_V2");
-  await expect(searchInput(page)).toHaveValue("GeometryCHLV95_V2");
+  expect(requests.search.at(-1).get("query")).toBe("NappesSouterraines");
+  await expect(searchInput(page)).toHaveValue("NappesSouterraines");
   await expect(searchInput(page)).toBeFocused();
   await expect(homeTitle(page)).toHaveCount(0);
 });
 
-test("shows the home page again when the search is reset", async ({ page }) => {
+test("lists all models with the button under the examples", async ({ page }) => {
+  const requests = await mockApi(page);
+  await page.goto("/");
+
+  await allModelsButton(page).click();
+
+  await expect(page).toHaveURL(/\/\?query=$/);
+  await expect(resultCount(page)).toBeVisible();
+  expect(requests.search.at(-1).get("query")).toBe("");
+  await expect(searchInput(page)).toHaveValue("");
+  await expect(searchInput(page)).toBeFocused();
+  await expect(homeTitle(page)).toHaveCount(0);
+});
+
+test("shows the home page again through the app name", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
   await searchFor(page, "Wasser");
   await expect(resultCount(page)).toBeVisible();
 
-  await page.getByRole("button", { name: "Suche zurücksetzen" }).click();
+  await homeLink(page).click();
 
   await expect(homeTitle(page)).toBeVisible();
   await expect(examples(page)).toBeVisible();
-  await expect(searchInput(page)).toBeFocused();
+  await expect(searchInput(page)).toHaveValue("");
+  await expect(page).not.toHaveURL(/query=/);
 });
 
 test("leads back to the home page from a failed search of all models", async ({ page }) => {
@@ -70,21 +86,60 @@ test("leads back to the home page from a failed search of all models", async ({ 
   await page.goto("/?query=");
   await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
 
-  await page.getByRole("button", { name: "Suche zurücksetzen" }).click();
+  await homeLink(page).click();
 
   await expect(homeTitle(page)).toBeVisible();
   await expect(page).not.toHaveURL(/query=/);
 });
 
-test("offers the reset button on the home page only for typed text", async ({ page }) => {
+test("keeps the fixed filters and the view of an embedded link on the way home", async ({ page }) => {
+  await mockApi(page);
+
+  await page.goto("/?query=Wasser&repositoryNames=interlis.ch&hideFilter=true&view=table&page=2");
+
+  await expect(homeLink(page)).toHaveAttribute("href", "/?repositoryNames=interlis.ch&hideFilter=true&view=table");
+});
+
+test("leaves the page as it is when the app name opens in a new tab", async ({ page, context }) => {
+  await mockApi(page);
+  await page.goto("/?query=Wasser");
+  await expect(resultCount(page)).toBeVisible();
+  await searchInput(page).fill("Wasserbau");
+
+  for (const newTabClick of [{ modifiers: ["ControlOrMeta"] }, { button: "middle" }]) {
+    const newTab = context.waitForEvent("page");
+    await homeLink(page).click(newTabClick);
+    await (await newTab).close();
+
+    await expect(page).toHaveURL(/\/\?query=Wasser$/);
+    await expect(searchInput(page)).toHaveValue("Wasserbau");
+    await expect(resultCount(page)).toBeVisible();
+  }
+});
+
+test("clears the typed text when the app name is clicked on the home page", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
-  const resetButton = page.getByRole("button", { name: "Suche zurücksetzen" });
-  await expect(resetButton).toHaveCount(0);
-
   await searchInput(page).fill("Wa");
 
-  await expect(resetButton).toBeVisible();
+  await homeLink(page).click();
+
+  await expect(searchInput(page)).toHaveValue("");
+  await expect(homeTitle(page)).toBeVisible();
+});
+
+test("offers the clear button only while the field has text", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/");
+  await expect(clearButton(page)).toHaveCount(0);
+
+  await searchInput(page).fill("Wa");
+  await expect(clearButton(page)).toBeVisible();
+
+  // A search of all models leaves the field empty, so there is nothing to clear.
+  await page.goto("/?query=");
+  await expect(resultCount(page)).toBeVisible();
+  await expect(clearButton(page)).toHaveCount(0);
 });
 
 // The search animation moves and widens the field, so the page must not swap it for another one.

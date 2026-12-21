@@ -13,6 +13,8 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     locale: "de-CH",
     timezoneId: "Europe/Zurich",
+    // The page switches at once instead of animating, so tests see the final state; search-motion.spec.js turns it off.
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

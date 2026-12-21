@@ -1,5 +1,6 @@
 import { Box, Paper, Typography } from "@mui/material";
 import interlisLogo from "../img/interlis-logo.svg";
+import { HomeLink } from "./HomeLink";
 
 // Below this window width "INTERLIS" no longer fits beside the app bar actions in German, their widest language.
 const narrowestWindowForName = "@media (max-width: 371.95px)";
@@ -17,13 +18,22 @@ const visuallyHidden = {
   whiteSpace: "nowrap",
 };
 
+const homeLinkLayout = {
+  display: "flex",
+  alignItems: "center",
+  gap: { xs: 2, sm: 3 },
+  minWidth: 0,
+  color: "inherit",
+  textDecoration: "none",
+};
+
 /**
- * The logo and "INTERLIS Model Browser". Phones show "INTERLIS" only, and the narrowest windows the logo alone, so the
- * app bar actions keep their room.
+ * The logo and "INTERLIS Model Browser", a link to the landing page. Phones show "INTERLIS" only, and the narrowest
+ * windows the logo alone, so the app bar actions keep their room.
  */
 export function AppName() {
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 2, sm: 3 }, minWidth: 0 }}>
+    <HomeLink sx={homeLinkLayout}>
       <Paper
         elevation={1}
         sx={{ display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, width: 32, height: 32 }}
@@ -39,6 +49,6 @@ export function AppName() {
           {" Model Browser"}
         </Box>
       </Typography>
-    </Box>
+    </HomeLink>
   );
 }
