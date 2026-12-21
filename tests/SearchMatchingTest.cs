@@ -216,6 +216,15 @@ public class SearchMatchingTest
     }
 
     [TestMethod]
+    public async Task SearchDoesNotMarkModelsFoundThroughLigatures()
+    {
+        // unaccent writes the ligature ﬂ as fl, so "Abfluss" finds the title "Oberﬂächenabﬂuss" directly.
+        var result = await controller.Search("Abfluss");
+        AssertModelNames(result, "Hydrologie_V1");
+        AssertMarked(result, "Hydrologie_V1", false);
+    }
+
+    [TestMethod]
     public async Task SearchDoesNotMarkModelsFoundThroughTheUmlautSpelling()
     {
         // "Gewaesser" finds the title "Revitalisierung der Gewässer" only through its umlaut spelling "Gewässer".
@@ -270,6 +279,7 @@ public class SearchMatchingTest
         repository.Models.Add(CreateModel("Grenzen_V1", "Grenzen_V1.ili", "2022-01-01", title: "Vermessung der amtlichen Grenzen"));
         repository.Models.Add(CreateModel("PAL_NE_V2_0", "NE/PAL_NE_V2_0.ili", "2023-06-01", title: "Plan d’aménagement local"));
         repository.Models.Add(CreateModel("Batiments_V1", "Batiments_V1.ili", "2021-09-01"));
+        repository.Models.Add(CreateModel("Hydrologie_V1", "Hydrologie_V1.ili", "2022-05-01", title: "Oberﬂächenabﬂuss"));
 
         repository.Catalogs.Add(new Catalog
         {

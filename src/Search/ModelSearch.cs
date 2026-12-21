@@ -16,13 +16,11 @@ public sealed class ModelSearch
 
     private readonly IReadOnlyList<TermMatch> terms;
     private readonly string wholeInputPattern;
-    private readonly string wholeInputWithoutAccents;
 
-    private ModelSearch(IReadOnlyList<TermMatch> terms, string wholeInputPattern, string wholeInput)
+    private ModelSearch(IReadOnlyList<TermMatch> terms, string wholeInputPattern)
     {
         this.terms = terms;
         this.wholeInputPattern = wholeInputPattern;
-        wholeInputWithoutAccents = Accents.Remove(wholeInput);
     }
 
     /// <summary>
@@ -44,7 +42,7 @@ public sealed class ModelSearch
         // An input without terms finds every model, so its whole-input pattern does not matter and needs no unaccent query.
         if (parsedTerms.Count == 0)
         {
-            return new ModelSearch(Array.Empty<TermMatch>(), EscapeLikePattern(wholeInput), wholeInput);
+            return new ModelSearch(Array.Empty<TermMatch>(), EscapeLikePattern(wholeInput));
         }
 
         var unaccented = await UnaccentAsync(context, parsedTerms.SelectMany(term => term.Spellings).Append(wholeInput), cancellationToken).ConfigureAwait(false);
@@ -55,10 +53,10 @@ public sealed class ModelSearch
             var unaccentedPatterns = LikePatterns.For(term.Spellings.Select(spelling => unaccented[spelling]));
             var umlautPatterns = LikePatterns.For(term.UmlautSpellings);
             var catalogModelNames = await FindModelNamesOfMatchingCatalogsAsync(context, unaccentedPatterns.Contains, umlautPatterns.Contains, cancellationToken).ConfigureAwait(false);
-            terms.Add(new TermMatch(term, unaccentedPatterns, umlautPatterns, catalogModelNames));
+            terms.Add(new TermMatch(unaccentedPatterns, umlautPatterns, catalogModelNames));
         }
 
-        return new ModelSearch(terms, EscapeLikePattern(unaccented[wholeInput]), wholeInput);
+        return new ModelSearch(terms, EscapeLikePattern(unaccented[wholeInput]));
     }
 
     /// <summary>
@@ -68,33 +66,34 @@ public sealed class ModelSearch
     {
         ArgumentNullException.ThrowIfNull(models);
 
-        var modelsMatchingAllTerms = terms.Aggregate(models, (query, term) => query.Where(MatchesTerm(term)));
-
-        var pattern = wholeInputPattern;
-        var modelsMatchingWholeInput = models.Where(m =>
-            m.Tags.Any(tag => EF.Functions.ILike(EF.Functions.Unaccent(tag), pattern, EscapeCharacter))
-            || m.DependsOnModel.Any(reference => EF.Functions.ILike(EF.Functions.Unaccent(reference), pattern, EscapeCharacter)));
-
-        return modelsMatchingAllTerms.Select(m => m.Id).Union(modelsMatchingWholeInput.Select(m => m.Id));
+        return ModelIdsMatching(models, includeReferencedModels: true);
     }
 
     /// <summary>
-    /// Returns <c>true</c> if <paramref name="model"/> is found only because of its referenced models: without matches
-    /// on <see cref="Model.DependsOnModel"/>, <see cref="MatchingModelIds"/> would not find it.
-    /// Applies the same rules as <see cref="MatchingModelIds"/>, in memory, to a model that search found.
-    /// Accents are removed with <see cref="Accents"/>, which agrees with <c>unaccent</c> for German, French and Italian text.
+    /// Returns the ids among <paramref name="foundModelIds"/> of the models found only because of their referenced models:
+    /// without matches on <see cref="Model.DependsOnModel"/>, <see cref="MatchingModelIds"/> would not find them.
+    /// The database applies the same rules as <see cref="MatchingModelIds"/>, so both always agree.
     /// </summary>
-    public bool IsFoundOnlyViaReferencedModels(Model model)
+    /// <param name="models">The models that <see cref="MatchingModelIds"/> searched.</param>
+    /// <param name="foundModelIds">The ids of the models that <see cref="MatchingModelIds"/> found.</param>
+    /// <param name="cancellationToken">Cancels the query.</param>
+    public async Task<IReadOnlySet<int>> ModelIdsFoundOnlyViaReferencedModelsAsync(IQueryable<Model> models, IReadOnlyCollection<int> foundModelIds, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(models);
+        ArgumentNullException.ThrowIfNull(foundModelIds);
 
-        var text = ModelText.Of(model);
-        var textWithoutAccents = text.WithoutAccents();
-        var foundWithoutReferencedModels =
-            terms.All(term => MatchesTermWithoutReferencedModels(term, model.Name, text, textWithoutAccents))
-            || textWithoutAccents.HasTag(wholeInputWithoutAccents);
+        // Without terms every model is found without its referenced models, so none needs checking.
+        if (!HasTerms)
+        {
+            return new HashSet<int>();
+        }
 
-        return !foundWithoutReferencedModels;
+        var candidateIds = foundModelIds.ToArray();
+        var foundWithoutReferencedModels = await ModelIdsMatching(models.Where(m => candidateIds.Contains(m.Id)), includeReferencedModels: false)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return foundModelIds.Except(foundWithoutReferencedModels).ToHashSet();
     }
 
     /// <summary>
@@ -135,7 +134,7 @@ public sealed class ModelSearch
         return referencedModelLists.SelectMany(names => names).Distinct(StringComparer.Ordinal).ToList();
     }
 
-    private static Expression<Func<Model, bool>> MatchesTerm(TermMatch term)
+    private static Expression<Func<Model, bool>> MatchesTerm(TermMatch term, bool includeReferencedModels)
     {
         var patterns = term.UnaccentedPatterns.Contains;
         var exactPatterns = term.UnaccentedPatterns.Exact;
@@ -157,15 +156,20 @@ public sealed class ModelSearch
             || catalogModelNames.Contains(m.Name)
             || m.Tags.Any(tag => exactPatterns.Any(p => EF.Functions.ILike(EF.Functions.Unaccent(tag), p, EscapeCharacter))
                 || umlautExactPatterns.Any(p => EF.Functions.ILike(tag, p, EscapeCharacter)))
-            || m.DependsOnModel.Any(reference => exactPatterns.Any(p => EF.Functions.ILike(EF.Functions.Unaccent(reference), p, EscapeCharacter))
-                || umlautExactPatterns.Any(p => EF.Functions.ILike(reference, p, EscapeCharacter)));
+            || (includeReferencedModels && m.DependsOnModel.Any(reference => exactPatterns.Any(p => EF.Functions.ILike(EF.Functions.Unaccent(reference), p, EscapeCharacter))
+                || umlautExactPatterns.Any(p => EF.Functions.ILike(reference, p, EscapeCharacter))));
     }
 
-    private static bool MatchesTermWithoutReferencedModels(TermMatch term, string modelName, ModelText text, ModelText textWithoutAccents)
+    private IQueryable<int> ModelIdsMatching(IQueryable<Model> models, bool includeReferencedModels)
     {
-        return term.SpellingsWithoutAccents.Any(textWithoutAccents.Matches)
-            || term.Term.UmlautSpellings.Any(text.Matches)
-            || term.CatalogModelNames.Contains(modelName);
+        var modelsMatchingAllTerms = terms.Aggregate(models, (query, term) => query.Where(MatchesTerm(term, includeReferencedModels)));
+
+        var pattern = wholeInputPattern;
+        var modelsMatchingWholeInput = models.Where(m =>
+            m.Tags.Any(tag => EF.Functions.ILike(EF.Functions.Unaccent(tag), pattern, EscapeCharacter))
+            || (includeReferencedModels && m.DependsOnModel.Any(reference => EF.Functions.ILike(EF.Functions.Unaccent(reference), pattern, EscapeCharacter))));
+
+        return modelsMatchingAllTerms.Select(m => m.Id).Union(modelsMatchingWholeInput.Select(m => m.Id));
     }
 
     /// <summary>
@@ -188,34 +192,10 @@ public sealed class ModelSearch
     }
 
     /// <summary>
-    /// A term with its patterns for the database and the models it finds through catalogs.
+    /// The patterns of a term for the database and the models it finds through catalogs.
     /// </summary>
-    /// <param name="Term">The parsed term.</param>
     /// <param name="UnaccentedPatterns">Patterns for the <see cref="SearchTerm.Spellings"/>, without accents.</param>
     /// <param name="UmlautPatterns">Patterns for the <see cref="SearchTerm.UmlautSpellings"/>, accents kept.</param>
     /// <param name="CatalogModelNames">The models referenced by catalogs whose identifier or title contains the term.</param>
-    private sealed record TermMatch(SearchTerm Term, LikePatterns UnaccentedPatterns, LikePatterns UmlautPatterns, List<string> CatalogModelNames)
-    {
-        public IReadOnlyList<string> SpellingsWithoutAccents { get; } = Term.Spellings.Select(Accents.Remove).ToList();
-    }
-
-    /// <summary>
-    /// The text of a model that terms are searched in, apart from its referenced models.
-    /// </summary>
-    /// <param name="Fields">The fields a term may be part of.</param>
-    /// <param name="Tags">The tags a term must equal.</param>
-    private sealed record ModelText(IReadOnlyList<string> Fields, IReadOnlyList<string> Tags)
-    {
-        public static ModelText Of(Model model) =>
-            new(new[] { model.Name, model.Version, model.File, model.Title ?? string.Empty, model.ShortDescription ?? string.Empty }, model.Tags);
-
-        public ModelText WithoutAccents() =>
-            new(Fields.Select(Accents.Remove).ToList(), Tags.Select(Accents.Remove).ToList());
-
-        public bool Matches(string spelling) =>
-            Fields.Any(field => field.Contains(spelling, StringComparison.OrdinalIgnoreCase)) || HasTag(spelling);
-
-        public bool HasTag(string value) =>
-            Tags.Any(tag => tag.Equals(value, StringComparison.OrdinalIgnoreCase));
-    }
+    private sealed record TermMatch(LikePatterns UnaccentedPatterns, LikePatterns UmlautPatterns, List<string> CatalogModelNames);
 }
