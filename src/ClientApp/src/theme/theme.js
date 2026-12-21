@@ -14,6 +14,8 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  * - Buttons: contained is the primary action (size="large" in the search field), outlined the secondary one, text the
  *   quiet one, color="inverse" for buttons and icon buttons on the navy app bar. <Select variant="standard"
  *   color="inverse" disableUnderline> is the language pill on the app bar.
+ * - <Autocomplete size="large"> is the search field with its suggestions; its buttons go into the input's end
+ *   adornment.
  * - Chips: filled for model tags, outlined for clickable model names, color="primary" for the schema language.
  * - ToggleButtonGroup is the segmented control of the result views.
  */
@@ -58,6 +60,14 @@ const checkboxBoxInset = checkboxPadding + (checkbox.icon - checkbox.box) / 2;
 const inputLineHeight = type.bodyS.lineHeight;
 const inputPaddingBlock = (control.height - inputLineHeight) / 2;
 const smallInputPaddingBlock = (control.smallHeight - inputLineHeight) / 2;
+const buttonIcon = 20;
+// The search field, <Autocomplete size="large">, and its list of suggestions.
+const searchField = { height: 64, gap: space[3], icon: 24, resetButton: 40, listGap: 6, listPadding: 6 };
+const suggestion = { paddingBlock: 10, paddingInline: 14 };
+
+// MUI's breakpoints.down("sm"): phones, where the hero title shrinks to fit.
+const smallScreen = "@media (max-width: 599.95px)";
+const smallDisplay = { size: 34, lineHeight: 40 };
 
 // Paper elevations 1 to 7 are tiles (cards, panels), 8 and above float (menus, popovers, dialogs).
 const shadows = ["none", ...Array(7).fill(elevation.tile), ...Array(17).fill(elevation.popover)];
@@ -120,7 +130,13 @@ const themeOptions = {
     fontWeightRegular: 400,
     fontWeightMedium: 500,
     fontWeightBold: 600,
-    h1: text.displayL,
+    h1: {
+      ...text.displayL,
+      [smallScreen]: {
+        fontSize: `${smallDisplay.size / rootFontSize}rem`,
+        lineHeight: smallDisplay.lineHeight / smallDisplay.size,
+      },
+    },
     h2: text.titleL,
     h3: text.titleL,
     h4: text.titleL,
@@ -177,6 +193,7 @@ const themeOptions = {
                 minHeight: control.largeHeight,
                 padding: `${px(space[2])} ${px(space[5])}`,
                 borderRadius: radius.md,
+                "& .MuiButton-endIcon": { marginRight: 0, "& > *:nth-of-type(1)": { fontSize: buttonIcon } },
               },
             },
             {
@@ -431,6 +448,9 @@ const themeOptions = {
         },
       },
     },
+    // size="large" is the search field: 64 px high with the search icon, the text, the reset button and the search
+    // button in a row, and its suggestions in a list 6 px below it. It is laid out for freeSolo with disableClearable,
+    // that is without MUI's popup and clear icons.
     MuiAutocomplete: {
       styleOverrides: {
         root: {
@@ -439,8 +459,81 @@ const themeOptions = {
             paddingBottom: 6,
             "& .MuiAutocomplete-input": { paddingTop: inputPaddingBlock - 6, paddingBottom: inputPaddingBlock - 6 },
           },
+          variants: [
+            {
+              props: { size: "large" },
+              style: {
+                "& .MuiOutlinedInput-root": {
+                  ...text.inputL,
+                  minHeight: searchField.height,
+                  flexWrap: "nowrap",
+                  gap: searchField.gap,
+                  padding: `0 ${px(space[2])} 0 ${px(space[5])}`,
+                  borderRadius: radius.lg,
+                  boxShadow: elevation.search,
+                  "& .MuiAutocomplete-input": {
+                    height: `${type.inputL.lineHeight / type.inputL.size}em`,
+                    padding: 0,
+                  },
+                  "& .MuiInputAdornment-positionStart": {
+                    margin: 0,
+                    color: color.text.subtle,
+                    "& .MuiSvgIcon-root": { fontSize: searchField.icon },
+                  },
+                  "&.Mui-focused .MuiInputAdornment-positionStart": { color: color.primary.default },
+                  "& .MuiIconButton-root": {
+                    padding: (searchField.resetButton - iconButton.default.icon) / 2,
+                    color: color.text.subtle,
+                  },
+                },
+              },
+            },
+          ],
         },
-        paper: { boxShadow: elevation.popover },
+        popper: {
+          variants: [
+            {
+              props: { size: "large" },
+              style: {
+                '&[data-popper-placement^="bottom"] .MuiAutocomplete-paper': { marginTop: searchField.listGap },
+                '&[data-popper-placement^="top"] .MuiAutocomplete-paper': { marginBottom: searchField.listGap },
+              },
+            },
+          ],
+        },
+        paper: {
+          boxShadow: elevation.popover,
+          variants: [
+            {
+              props: { size: "large" },
+              style: { border: `1px solid ${color.border.default}`, borderRadius: radius.md },
+            },
+          ],
+        },
+        listbox: {
+          variants: [
+            {
+              props: { size: "large" },
+              style: {
+                padding: searchField.listPadding,
+                "& .MuiAutocomplete-option": {
+                  ...text.monoM,
+                  minHeight: 0,
+                  padding: `${px(suggestion.paddingBlock)} ${px(suggestion.paddingInline)}`,
+                  color: color.text.default,
+                  borderRadius: radius.sm,
+                  "&.Mui-focused": { backgroundColor: color.primary.subtle },
+                },
+                // The part of a suggested name that matches the typed text.
+                "& mark": {
+                  fontWeight: 600,
+                  color: color.primary.default,
+                  backgroundColor: "transparent",
+                },
+              },
+            },
+          ],
+        },
       },
     },
     MuiPickersOutlinedInput: {

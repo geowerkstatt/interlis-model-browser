@@ -8,10 +8,13 @@ All notable changes to this project are documented in this file. The format is b
 
 - The web interface has a new look: the navy of the INTERLIS logo as its main color, a light blue-grey background and the IBM Plex Sans and IBM Plex Mono typefaces. Buttons, checkboxes, input fields, chips, pagination and the result table follow the new design, and text and control outlines meet the WCAG 2.2 AA contrast ratios. Every control shows a navy focus ring when reached with the keyboard.
 - The app bar spans the window: the INTERLIS logo and the app name at its left edge, Impressum, embed code and language at its right edge. On phones the name shortens to "INTERLIS" so everything fits. The version moved from the bottom right corner of the window into a footer at the end of the page, and shows the version number only, without the commit it was built from.
+- The start page introduces the search with a heading and a short explanation over a light survey grid, and offers four example searches (Bodenbedeckung, GeometryCHLV95_V2, NappesSouterraines, Piani_trasporti_v1_0) that start a search with one click. Once a search runs, the search field moves to the top of the page above the results; resetting the search brings the start page back.
+- The search field is larger, with the search button and the reset button inside it, and its hint text shows in the field itself. Search suggestions highlight the part of each model name that matches the typed text.
 
 ### Fixed
 
 - The button that generates the embed code can be reached and opened with the keyboard and has a name for screen readers. The language menu on the app bar has a name for screen readers too, and its arrow is clearly visible on the navy bar.
+- Screen readers announce the search button in the language of the interface ("Suchen", "Rechercher", "Cerca") instead of the English "search".
 
 ## v1.0.205 - 2026-12-18
 
