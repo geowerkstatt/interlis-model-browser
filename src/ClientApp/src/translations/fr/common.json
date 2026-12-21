@@ -10,6 +10,7 @@
   "columns": "Colonnes",
   "comma-seperated-filter-criteria-instructions": "Indiquez les noms des dépôts de modèles, les émetteurs ou les modèles référencés sous forme de liste séparée par des virgules.",
   "copy-to-clipboard": "Copier dans le presse-papiers",
+  "examples": "Exemples",
   "file": "Fichier",
   "filter": "Filtre",
   "from": "De",
@@ -21,10 +22,13 @@
   "height": "Hauteur",
   "hide-filter": "Masquer le panneau de filtre",
   "hide-results-for-depends-on-models": "Masquer les résultats liés aux modèles référencés",
+  "home-lead": "Recherchez par nom de modèle, titre, fichier ou mot-clé dans tous les dépôts publics de modèles INTERLIS de Suisse.",
+  "home-title": "Trouver des modèles INTERLIS",
   "impressum": "Mentions légales",
   "invalid-model-url": "URL de modèle non valide",
   "issuer": "Émetteur",
   "issuers": "Émetteurs",
+  "language": "Langue",
   "last-updated": "Dernière mise à jour",
   "latest-version": "Dernière version",
   "list-view": "Liste",
@@ -51,5 +55,6 @@
   "title": "Titre",
   "to-search": "Vers la recherche",
   "to": "À",
+  "version": "Version {{version}}",
   "width": "Largeur"
 }

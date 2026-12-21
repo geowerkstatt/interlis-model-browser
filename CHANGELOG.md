@@ -8,6 +8,14 @@ All notable changes to this project are documented in this file. The format is b
 
 - The web interface has a new look: the navy of the INTERLIS logo as its main color, a light blue-grey background and the IBM Plex Sans and IBM Plex Mono typefaces. Buttons, checkboxes, input fields, chips, pagination and the result table follow the new design, and text and control outlines meet the WCAG 2.2 AA contrast ratios. Every control shows a navy focus ring when reached with the keyboard.
 - The search finds models that contain all entered words, in any order and in any searched field, so `vsa dss` finds the VSADSS models. Text in double quotes is searched as one phrase. Words with ä, ö or ü also find the spelling with ae, oe or ue, and the other way round. Tags and referenced models match regardless of upper and lower case, and the search now also covers short descriptions and catalog titles. A result is marked as found through a referenced model only when nothing else about the model matches the search.
+- The app bar spans the window: the INTERLIS logo and the app name at its left edge, Impressum, embed code and language at its right edge. On phones the name shortens to "INTERLIS" so everything fits. The version moved from the bottom right corner of the window into a footer at the end of the page, and shows the version number only, without the commit it was built from.
+- The start page introduces the search with a heading and a short explanation over a light survey grid, and offers four example searches (Bodenbedeckung, GeometryCHLV95_V2, NappesSouterraines, Piani_trasporti_v1_0) that start a search with one click. Once a search runs, the search field moves to the top of the page above the results; resetting the search brings the start page back.
+- The search field is larger, with the search button and the reset button inside it, and its hint text shows in the field itself. Search suggestions highlight the part of each model name that matches the typed text.
+
+### Fixed
+
+- The button that generates the embed code can be reached and opened with the keyboard and has a name for screen readers. The language menu on the app bar has a name for screen readers too, and its arrow is clearly visible on the navy bar.
+- Screen readers announce the search button in the language of the interface ("Suchen", "Rechercher", "Cerca") instead of the English "search".
 
 ## v1.0.205 - 2026-12-18
 
@@ -37,4 +45,5 @@ All notable changes to this project are documented in this file. The format is b
 - Hiding the results found through referenced models works on its own, without changing another filter.
 - The "last updated" filter includes the models updated on its last day.
 - The copy buttons of the embed dialog copy the tag as shown; the embed tag had a double slash in its address. Both tags have a space before `width`, and their fields are read-only and named for screen readers.
+- The filter lists the repositories alphabetically by the host name it shows, on every level of the tree.
 - Corrected wording, grammar and capitalization of the French, Italian and German interface texts. The French interface now calls the Impressum "Mentions légales" and the schema language "Langage du schéma".

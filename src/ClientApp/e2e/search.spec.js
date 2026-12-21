@@ -33,7 +33,7 @@ test("searches with the search button", async ({ page }) => {
   await page.goto("/");
 
   await searchInput(page).fill("Wasser");
-  await page.getByRole("button", { name: "search" }).click();
+  await page.getByRole("button", { name: "Suchen", exact: true }).click();
 
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
   expect(requests.search.at(-1).get("query")).toBe("Wasser");

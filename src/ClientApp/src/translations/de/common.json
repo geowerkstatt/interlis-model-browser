@@ -10,6 +10,7 @@
   "columns": "Spalten",
   "comma-seperated-filter-criteria-instructions": "Geben Sie Modellablagenamen, Herausgeber oder referenzierte Modelle als kommagetrennte Liste an.",
   "copy-to-clipboard": "In die Zwischenablage kopieren",
+  "examples": "Beispiele",
   "file": "Datei",
   "filter": "Filter",
   "from": "Von",
@@ -21,10 +22,13 @@
   "height": "Höhe",
   "hide-filter": "Filterbereich ausblenden",
   "hide-results-for-depends-on-models": "Resultate, die sich auf referenzierte Modelle beziehen, ausblenden",
+  "home-lead": "Suchen Sie nach Modellname, Titel, Datei oder Schlagwort in allen öffentlichen INTERLIS-Modellablagen der Schweiz.",
+  "home-title": "INTERLIS-Modelle finden",
   "impressum": "Impressum",
   "invalid-model-url": "Ungültige Modell-URL",
   "issuer": "Herausgeber",
   "issuers": "Herausgeber",
+  "language": "Sprache",
   "last-updated": "Zuletzt aktualisiert",
   "latest-version": "Aktuelle Version",
   "list-view": "Liste",
@@ -51,5 +55,6 @@
   "title": "Titel",
   "to-search": "Zur Suche",
   "to": "Bis",
+  "version": "Version {{version}}",
   "width": "Breite"
 }

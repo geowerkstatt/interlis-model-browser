@@ -1,4 +1,4 @@
-FROM node:24-slim AS frontend
+FROM node:25-slim AS frontend
 WORKDIR /src/ClientApp
 
 COPY src/ClientApp/package.json src/ClientApp/package-lock.json ./
