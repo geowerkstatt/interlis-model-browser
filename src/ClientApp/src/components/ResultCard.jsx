@@ -5,10 +5,7 @@ import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutl
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import { useTranslation } from "react-i18next";
 import { SchemaLanguages } from "./SchemaLanguages";
-import { formatDate } from "./Utils";
-
-// Shown for a fact the model does not state, as the filter shows a model without issuer.
-const noValue = "-";
+import { formatDate, noValue } from "./Utils";
 
 const titleRowLayout = { alignItems: "center", flexWrap: "wrap", columnGap: 3, rowGap: 1 };
 // The 22 px badge centered on the 24 px first line of the name.

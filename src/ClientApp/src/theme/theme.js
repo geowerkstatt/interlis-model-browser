@@ -1,4 +1,5 @@
 import { createTheme } from "@mui/material/styles";
+import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
 import { color, elevation, fontFamily, motion, radius, space, type } from "./tokens";
 
 /**
@@ -22,6 +23,8 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  *   the panel it opens as open.
  * - <Card variant="result"> is a result card: CardHeader, CardContent as a <dl> of facts and CardActions in a footer.
  *   The link in it marked data-card-link opens the whole card. <Card variant="panel"> is a panel with a CardHeader.
+ * - DataGrid is the result table, with a text button in its Toolbar that opens the column chooser, the grid's own
+ *   panel. TablePagination is the table's pagination.
  */
 export function createAppTheme(...localeBundles) {
   return createTheme(themeOptions, ...localeBundles);
@@ -58,6 +61,7 @@ const iconButton = {
   inverse: { size: 40, icon: 22 },
 };
 const selectIcon = 20;
+const paginationSelectIcon = 18;
 const checkbox = { icon: 24, box: 18, target: 32, labelGap: 10 };
 const checkboxPadding = (checkbox.target - checkbox.icon) / 2;
 const checkboxBoxInset = checkboxPadding + (checkbox.icon - checkbox.box) / 2;
@@ -97,6 +101,16 @@ const resultCard = {
 };
 // The filter panel (Card variant="panel").
 const panel = { padding: space[6], gap: space[6], phonePadding: space[4] };
+// The result table (DataGrid): the height of its pagination and its column chooser, 340 px wide with its border, which
+// opens 6 px below its button. Its list is tall enough for all 13 columns and the grid's 4 px scroll shadows above and
+// below them.
+const tablePaginationHeight = 48;
+const columnChooser = { width: 338, gap: 6, listMaxHeight: 13 * checkbox.target + 2 * space[1] };
+// The column chooser's checkboxes: the theme's 32 px target and the Figma gap to the label.
+const columnChooserCheckboxes = {
+  "& .MuiFormControlLabel-root": { gap: 0 },
+  "& .MuiCheckbox-root": { padding: checkboxPadding },
+};
 
 // MUI's breakpoints.down("sm"): phones, where the hero title shrinks to fit.
 const smallScreen = "@media (max-width: 599.95px)";
@@ -253,7 +267,8 @@ const themeOptions = {
             },
             {
               props: { variant: "text", color: "primary" },
-              style: { "&:hover": { backgroundColor: color.primary.subtle } },
+              // A button that opens a panel, such as the table's column chooser, keeps its hover fill while open.
+              style: { '&:hover, &[aria-expanded="true"]': { backgroundColor: color.primary.subtle } },
             },
             {
               props: { variant: "text", color: "inverse" },
@@ -786,8 +801,17 @@ const themeOptions = {
       },
     },
 
+    // The result table. Its toolbar holds the column chooser's button; the column chooser is the grid's own panel.
     MuiDataGrid: {
-      defaultProps: { columnHeaderHeight: 44, rowHeight: 52 },
+      defaultProps: {
+        columnHeaderHeight: 44,
+        rowHeight: 52,
+        // The column chooser opens below its button at the start of the toolbar, its search field 40 px high.
+        slotProps: {
+          panel: { placement: "bottom-start" },
+          columnsManagement: { searchInputProps: { size: "medium" } },
+        },
+      },
       styleOverrides: {
         root: {
           // The grid derives these variables from the theme. It keeps the 8 px spacing unit it was designed around, and
@@ -795,13 +819,85 @@ const themeOptions = {
           "&&": {
             "--DataGrid-t-spacing-unit": px(space[2]),
             "--DataGrid-t-color-border-base": color.border.default,
+            "--DataGrid-t-radius-base": px(radius.lg),
+          },
+          // The design has no lines between the column headers: their resize handles show while the pointer is over
+          // the headers. Touch screens, which cannot hover, keep them.
+          "@media (hover: hover)": {
+            "& .MuiDataGrid-columnHeaders:not(:hover) .MuiDataGrid-columnSeparator": { opacity: 0 },
           },
         },
-        panel: { "--DataGrid-t-spacing-unit": px(space[2]) },
+        // As high as its button and the 8 px round it; the grid would keep it at 52 px.
+        toolbar: { flex: "none", justifyContent: "flex-start", padding: space[2] },
         columnHeader: { paddingInline: space[4] },
-        columnHeaderTitle: { ...text.labelS, color: color.text.muted },
-        cell: { paddingInline: space[4] },
+        // A label too long for its column takes a second line instead of ending in an ellipsis.
+        columnHeaderTitle: { ...text.labelS, color: color.text.muted, whiteSpace: "normal" },
+        cell: {
+          paddingInline: space[4],
+          // A click shows no outline round the cell, keyboard focus the theme's ring inside it.
+          "&:focus, &:focus-within": { outline: "none" },
+          "&:focus-visible": { ...focusRing, outlineOffset: -focusRing.outlineWidth },
+        },
         row: { "&:hover": { backgroundColor: color.surface.canvas } },
+        // The pagination below the footer's top line; the grid's own rule for it needs the extra class to be outranked.
+        footerContainer: {
+          boxSizing: "border-box",
+          minHeight: tablePaginationHeight,
+          "& .MuiTablePagination-root .MuiTablePagination-toolbar": { minHeight: tablePaginationHeight - 1 },
+        },
+        // The column chooser: a search field, the list of columns and a footer, in a popover outside the grid, which takes
+        // the grid's variables again.
+        panel: {
+          "&&": {
+            "--DataGrid-t-spacing-unit": px(space[2]),
+            "--DataGrid-t-color-border-base": color.border.default,
+          },
+          '&[data-popper-placement^="bottom"] .MuiDataGrid-paper': { marginTop: columnChooser.gap },
+          '&[data-popper-placement^="top"] .MuiDataGrid-paper': { marginBottom: columnChooser.gap },
+        },
+        panelContent: { border: `1px solid ${color.border.default}`, borderRadius: radius.md },
+        panelWrapper: { width: columnChooser.width, padding: `${px(space[2])} ${px(space[2])} ${px(space[1])}` },
+        columnsManagementHeader: { padding: `0 0 ${px(space[1])}`, borderBottom: 0 },
+        columnsManagementScrollArea: { maxHeight: columnChooser.listMaxHeight },
+        columnsManagement: {
+          padding: `0 0 0 ${px(space[1])}`,
+          ...columnChooserCheckboxes,
+          // The model name cannot be hidden: its row is dimmed as a whole instead of turning grey.
+          "& .MuiFormControlLabel-root.Mui-disabled": {
+            opacity: 0.5,
+            "& .MuiCheckbox-root": { color: color.primary.default },
+            "& .MuiFormControlLabel-label": { color: color.text.default },
+          },
+        },
+        columnsManagementFooter: {
+          alignItems: "center",
+          padding: `${px(space[1])} 0 0 ${px(space[1])}`,
+          ...columnChooserCheckboxes,
+        },
+      },
+    },
+    // The result table's pagination, the app's only TablePagination: its parts 24 px apart, the arrows 4 px.
+    MuiTablePagination: {
+      defaultProps: { slotProps: { select: { IconComponent: KeyboardArrowDownRoundedIcon } } },
+      styleOverrides: {
+        // The padding repeats the breakpoint at which the toolbar sets its own.
+        toolbar: ({ theme }) => {
+          const padding = { paddingLeft: space[4], paddingRight: space[2] };
+          return { gap: space[6], ...padding, [theme.breakpoints.up("sm")]: padding };
+        },
+        // Both texts are paragraphs, without their margins here.
+        selectLabel: { margin: 0, color: color.text.muted },
+        displayedRows: { margin: 0 },
+        input: { margin: 0 },
+        // The rows per page with its 18 px chevron 4 px after it.
+        select: { paddingLeft: 0, paddingRight: paginationSelectIcon + space[1] },
+        selectIcon: {
+          top: `calc(50% - ${px(paginationSelectIcon / 2)})`,
+          right: 0,
+          fontSize: paginationSelectIcon,
+          color: color.text.default,
+        },
+        actions: { display: "flex", gap: space[1], marginLeft: 0 },
       },
     },
 

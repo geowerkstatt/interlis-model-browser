@@ -14,9 +14,10 @@ test("shows the same models in the table view and opens a model from it", async 
   await expect(table.getByRole("columnheader", { name: "Modellbezeichnung" })).toBeVisible();
   // aria-rowcount counts the header row; it does not depend on how many rows the grid has rendered.
   await expect(table).toHaveAttribute("aria-rowcount", "13");
+  // The first page shows 10 of them.
   const tableLinks = table.getByRole("link");
-  await expect(tableLinks).toHaveCount(searchModels.length);
-  expect((await tableLinks.allTextContents()).sort()).toEqual(searchModels.map((model) => model.name).sort());
+  await expect(tableLinks).toHaveCount(10);
+  expect(searchModels.map((model) => model.name)).toEqual(expect.arrayContaining(await tableLinks.allTextContents()));
   await table.getByRole("link", { name: "Wasser", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/detail/${md5Of(1)}/Wasser\\?query=Wasser&view=table$`));
 });
