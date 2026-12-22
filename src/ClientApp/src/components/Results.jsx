@@ -60,21 +60,24 @@ const noModels = [];
 // it sticks 8 px below the band and scrolls on its own when taller than the window, 24 px short of its lower edge.
 // Narrower windows show the filter in a drawer instead.
 const sidebarWidth = 296;
-const sidebarBottomGap = 24;
 const pageLayout = { display: "flex", alignItems: "flex-start", gap: 8 };
 const contentLayout = { flex: 1, minWidth: 0 };
-const sidebarLayout = ({ stickySearch: { media, scrollMargin } }) => ({
+const sidebarLayout = ({ spacing, stickySearch: { media, scrollMargin } }) => ({
   flex: `0 0 ${sidebarWidth}px`,
   minWidth: 0,
   [media]: {
     position: "sticky",
     top: scrollMargin.sm,
-    maxHeight: `calc(100vh - ${scrollMargin.sm + sidebarBottomGap}px)`,
+    maxHeight: `calc(100vh - ${scrollMargin.sm}px - ${spacing(6)})`,
     overflowY: "auto",
     overscrollBehavior: "contain",
   },
 });
-const drawerLayout = { width: "min(360px, calc(100vw - 32px))", display: "flex", flexDirection: "column" };
+const drawerLayout = ({ spacing }) => ({
+  width: `min(360px, calc(100vw - ${spacing(8)}))`,
+  display: "flex",
+  flexDirection: "column",
+});
 
 // The header row: the heading and the view tools, which move below it when both do not fit beside each other. It is at
 // least as tall as the tools are designed, 42 px, so the heading sits centered on a whole pixel.
