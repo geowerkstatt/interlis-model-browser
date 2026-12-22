@@ -1,10 +1,11 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { Box, Button, Chip, IconButton, Typography } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import { schemaLanguageLabel } from "../SchemaLanguages";
 import { formatDate } from "../Utils";
+import { issuerLabel, issuersByDomain } from "./issuers";
 import { describeRepository, repositoriesByName } from "./repositories";
 import { ResultFilterParams } from "./ResultFilter";
 import { useResultFilter } from "./useResultFilter";
@@ -31,7 +32,7 @@ function dateRangeOf(filter, t, language) {
 }
 
 /** One chip per selected value, each with its group, its value and the URL changes that remove it. */
-function chipsOf(filter, repositoryTree, t, language) {
+function chipsOf(filter, repositoryTree, issuerDomains, t, language) {
   const repositories = repositoriesByName(repositoryTree);
   const without = (values, value) => values.filter((other) => other !== value);
   const valueChips = (group, param, values, labelOf) =>
@@ -50,7 +51,9 @@ function chipsOf(filter, repositoryTree, t, language) {
       filter.repositories,
       (name) => describeRepository(name, repositories.get(name), t).label,
     ),
-    ...valueChips(t("issuer"), ResultFilterParams.Issuers, filter.issuers, (issuer) => issuer),
+    ...valueChips(t("issuer"), ResultFilterParams.Issuers, filter.issuers, (value) =>
+      issuerLabel(value, issuerDomains, t),
+    ),
     ...valueChips(
       t("schema-language"),
       ResultFilterParams.SchemaLanguages,
@@ -89,13 +92,14 @@ function chipsOf(filter, repositoryTree, t, language) {
 /**
  * The active filters above the results, one chip per selected value, each with a button that removes it, and a button
  * that resets them all. Nothing shows without an active filter. The focus moves to the next chip when one goes, and
- * `onCleared` takes it when none is left.
+ * `onCleared` takes it when none is left. `models` is the unfiltered result, whose spelling names the issuers.
  */
-export function FilterChips({ repositoryTree, onCleared }) {
+export function FilterChips({ models, repositoryTree, onCleared }) {
   const { t, i18n } = useTranslation("common");
   const { filter, changeFilter, resetFilter } = useResultFilter();
   const removeButtons = useRef(new Map());
-  const chips = chipsOf(filter, repositoryTree, t, i18n.language);
+  const issuerDomains = useMemo(() => issuersByDomain(models), [models]);
+  const chips = chipsOf(filter, repositoryTree, issuerDomains, t, i18n.language);
 
   if (chips.length === 0) {
     return null;

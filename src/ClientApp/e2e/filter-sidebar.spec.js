@@ -34,7 +34,7 @@ test.describe("on a wide window", () => {
 
   test("collapses and expands a group and keeps it collapsed after a reload", async ({ page }) => {
     const issuers = groupHeader(page, "Herausgeber");
-    const issuer = filterOption(page, "https://geo.so.ch");
+    const issuer = filterOption(page, "so.ch");
 
     await issuers.click();
     await expect(issuers).toHaveAttribute("aria-expanded", "false");

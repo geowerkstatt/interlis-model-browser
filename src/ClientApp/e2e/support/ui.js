@@ -65,3 +65,18 @@ export async function openFilter(page) {
   }
   await expect(filterPanel(page)).toBeVisible();
 }
+
+/** The group of the filter with this title; its name may add the number of selected values. */
+const filterGroup = (page, title) => filterPanel(page).getByRole("region", { name: new RegExp(`^${title}`) });
+
+/** Expects the checkboxes of the filter group to have these accessible names, in this order. */
+export async function expectOptions(page, title, names) {
+  const options = filterGroup(page, title).getByRole("checkbox");
+  await expect(options).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    await expect(options.nth(index)).toHaveAccessibleName(name);
+  }
+}
+
+/** The button of the chip above the results that removes the filter, named by its group and value. */
+export const removeChip = (page, name) => page.getByRole("button", { name: `Filter entfernen: ${name}`, exact: true });
