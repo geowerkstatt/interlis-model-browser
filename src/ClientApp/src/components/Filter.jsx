@@ -4,8 +4,6 @@ import {
   Autocomplete,
   Box,
   Button,
-  Card,
-  CardHeader,
   Checkbox,
   FormGroup,
   FormControlLabel,
@@ -16,11 +14,13 @@ import {
   Typography,
 } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
 import { useTranslation } from "react-i18next";
 import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { TreeItem } from "@mui/x-tree-view/TreeItem";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs from "dayjs";
+import { FilterSection } from "./FilterSection";
 import { SchemaLanguages } from "./SchemaLanguages";
 import {
   DATE_FORMAT,
@@ -31,12 +31,13 @@ import {
   readResultFilter,
 } from "./ResultFilter";
 import { SearchParams, withChanges } from "./SearchParams";
+import { readPreference, storePreference } from "./storedPreference";
 
 const withoutPrefix = (issuer) => issuer.replace("https://", "").replace("http://", "").replace("www.", "");
 const sorted = (values, key = (value) => value) => [...new Set(values)].sort((a, b) => key(a).localeCompare(key(b)));
 const without = (values, removed) => values.filter((value) => !removed.includes(value));
 
-/** The options of the panel, taken from the whole result so that a filter never removes the option to undo it. */
+/** The options of the filter, taken from the whole result so that a filter never removes the option to undo it. */
 const optionsOf = (models) => ({
   issuers: sorted(models.map(issuerOf), withoutPrefix),
   schemaLanguages: sorted(models.map((model) => model.schemaLanguage)),
@@ -52,29 +53,84 @@ const namesWithModels = (repository) => [
 
 const allNames = (repository) => [repository.name, ...repository.subsidiarySites.flatMap(allNames)];
 
-/** The label of a repository in the panel; its ilisite name often differs, so the panel sorts by this instead. */
+/** The label of a repository in the filter; its ilisite name often differs, so the filter sorts by this instead. */
 const hostnameOf = (repository) => new URL(repository.uri).hostname;
 
-// The groups of filters sit in rows 48 px apart and wrap onto lines of their own where a row is too narrow.
-const rowLayout = { display: "flex", flexWrap: "wrap", rowGap: 6, columnGap: 12 };
-const columnLayout = { display: "flex", flexDirection: "column", gap: 2, flexGrow: 0, flexShrink: 1, minWidth: 0 };
+// Which groups a reader closed, kept by the browser: the referenced models start closed, every other group open.
+const collapsedGroupsKey = "filter.collapsedGroups";
+const collapsedByDefault = { referencedModels: true };
+
+/** The groups that the filter of the URL narrows, by the names of the groups. */
+const filteredGroupsOf = (filter) => ({
+  repositories: filter.excludedRepositories.length > 0,
+  issuers: filter.excludedIssuers.length > 0,
+  schemaLanguages: filter.excludedSchemaLanguages.length > 0,
+  updated: !!(filter.updatedFrom || filter.updatedTo),
+  referencedModels: filter.referencedModels.length > 0,
+});
+
+const storedCollapsedGroups = () => {
+  const stored = readPreference(collapsedGroupsKey, {});
+  return stored !== null && typeof stored === "object" ? stored : {};
+};
+
+/**
+ * The groups that start closed: those the reader closed before, but never one the filter of the URL narrows, so a shared
+ * link always shows the filters it sets.
+ */
+function initiallyCollapsedGroups(filter) {
+  const filtered = filteredGroupsOf(filter);
+  const collapsed = { ...collapsedByDefault, ...storedCollapsedGroups() };
+  return Object.fromEntries(Object.entries(collapsed).map(([group, closed]) => [group, closed && !filtered[group]]));
+}
+
+const sidebarHeaderLayout = { display: "flex", alignItems: "center", gap: 1, pb: 3 };
+const drawerHeaderLayout = {
+  ...sidebarHeaderLayout,
+  flex: "none",
+  py: 2,
+  pl: 4,
+  pr: 2,
+  borderBottom: 1,
+  borderColor: "border.default",
+};
+const titleLayout = (theme) => ({ flex: 1, "&:focus-visible": theme.focusVisible });
+const drawerBodyLayout = { flex: 1, overflowY: "auto", overscrollBehavior: "contain", px: 4 };
+const drawerFooterLayout = {
+  flex: "none",
+  display: "flex",
+  gap: 2,
+  px: 4,
+  py: 3,
+  borderTop: 1,
+  borderColor: "border.default",
+};
+const switchLayout = { py: 3, borderTop: 1, borderColor: "border.default" };
 // Each date keeps its label beside it when the range wraps.
 const dateRangeLayout = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 3 };
 const dateLayout = { display: "flex", alignItems: "center", gap: 3 };
 const dateFieldWidth = 180;
 
 /**
- * The filter panel, a section with the given id. It shows the filter of the URL (ResultFilter.js) and writes every
- * change there at once. A change replaces the history entry, so the back button leaves the search instead of undoing
- * filters one by one.
+ * The filter: its title, its groups and the controls around them, as `variant` "sidebar" beside the results or
+ * "drawer" on narrow windows, where a footer resets the filter and closes the drawer. It shows the filter of the URL
+ * (ResultFilter.js) and writes every change there at once. A change replaces the history entry, so the back button
+ * leaves the search instead of undoing filters one by one.
+ *
+ * `titleId` names the sidebar or the drawer around it; `titleRef` lets the results move the focus to the title.
+ * `resultCount` is the number of models the filter lets through. `onFold` folds the sidebar away, `onClose` closes
+ * the drawer.
  */
-export function Filter({ id, models, repositoryTree, onClose }) {
+export function Filter({ variant, titleId, titleRef, models, repositoryTree, resultCount, onFold, onClose }) {
   const { t } = useTranslation("common");
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = readResultFilter(searchParams);
+  const isFiltered = hasResultFilter(searchParams);
   const options = useMemo(() => optionsOf(models), [models]);
   // A date the user is still typing; the URL gets it once it is a valid date or empty.
   const [unfinishedDates, setUnfinishedDates] = useState({});
+  const [collapsedGroups, setCollapsedGroups] = useState(() => initiallyCollapsedGroups(filter));
+  const inDrawer = variant === "drawer";
 
   // A filter change can shrink the result below the current page, so the list starts over.
   const changeFilter = (changes) =>
@@ -84,6 +140,19 @@ export function Filter({ id, models, repositoryTree, onClose }) {
     setUnfinishedDates({});
     changeFilter(noResultFilter);
   };
+
+  // Only the group the reader toggles is stored, so a group a link opened keeps its own stored state.
+  const toggleGroup = (group) => {
+    const collapsed = !collapsedGroups[group];
+    setCollapsedGroups({ ...collapsedGroups, [group]: collapsed });
+    storePreference(collapsedGroupsKey, { ...storedCollapsedGroups(), [group]: collapsed });
+  };
+
+  const group = (name, title, content) => (
+    <FilterSection id={`filter-${name}`} title={title} open={!collapsedGroups[name]} onToggle={() => toggleGroup(name)}>
+      {content}
+    </FilterSection>
+  );
 
   // Like a tree, a repository takes the repositories below it along.
   const changeRepository = (repository, checked) => {
@@ -134,47 +203,88 @@ export function Filter({ id, models, repositoryTree, onClose }) {
   );
 
   return (
-    <Card id={id} component="section" variant="panel" aria-labelledby={`${id}-title`} sx={{ mt: 6 }}>
-      <CardHeader
-        title={t("filter")}
-        slotProps={{ title: { id: `${id}-title`, component: "h2" } }}
-        action={
+    <>
+      <Box sx={inDrawer ? drawerHeaderLayout : sidebarHeaderLayout}>
+        <Typography ref={titleRef} id={titleId} component="h2" variant="h5" tabIndex={-1} sx={titleLayout}>
+          {t("filter")}
+        </Typography>
+        {!inDrawer && isFiltered && (
+          <Button variant="text" size="small" onClick={reset}>
+            {t("reset-all")}
+          </Button>
+        )}
+        {inDrawer ? (
           <Tooltip title={t("close")}>
             <IconButton onClick={onClose}>
               <CloseRoundedIcon />
             </IconButton>
           </Tooltip>
-        }
-      />
-      <Box sx={rowLayout}>
-        <Box sx={{ ...columnLayout, flexBasis: 300 }}>
-          <SectionHeading>{t("model-repositories")}</SectionHeading>
-          <SimpleTreeView expandedItems={allNames(repositoryTree)}>{renderTree(repositoryTree)}</SimpleTreeView>
-        </Box>
-        <Box sx={{ ...columnLayout, flexBasis: 460 }}>
-          <SectionHeading>{t("issuer")}</SectionHeading>
+        ) : (
+          <Tooltip title={t("fold-filter")}>
+            <IconButton onClick={onFold}>
+              <KeyboardDoubleArrowLeftRoundedIcon />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Box>
+      <Box sx={inDrawer ? drawerBodyLayout : undefined}>
+        {options.hasReferencedModelResults && (
+          <FormGroup sx={switchLayout}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={filter.hideReferencedModelResults}
+                  onChange={(event) =>
+                    changeFilter({ [ResultFilterParams.HideReferencedModelResults]: event.target.checked })
+                  }
+                />
+              }
+              label={t("hide-results-for-depends-on-models")}
+            />
+          </FormGroup>
+        )}
+        {group(
+          "repositories",
+          t("model-repositories"),
+          <SimpleTreeView expandedItems={allNames(repositoryTree)}>{renderTree(repositoryTree)}</SimpleTreeView>,
+        )}
+        {group(
+          "issuers",
+          t("issuer"),
           <OptionGroup
             options={options.issuers}
             excluded={filter.excludedIssuers}
             onChange={(excluded) => changeFilter({ [ResultFilterParams.ExcludedIssuers]: excluded })}
-            listSx={{ maxHeight: 900, overflowY: "auto", overflowX: "hidden" }}
-          />
-        </Box>
-        {options.schemaLanguages.length > 0 && (
-          <Box sx={{ ...columnLayout, flexBasis: 200 }}>
-            <SectionHeading>{t("schema-language")}</SectionHeading>
+          />,
+        )}
+        {options.schemaLanguages.length > 0 &&
+          group(
+            "schemaLanguages",
+            t("schema-language"),
             <OptionGroup
               options={options.schemaLanguages}
               excluded={filter.excludedSchemaLanguages}
               label={(schemaLanguage) => SchemaLanguages[schemaLanguage]}
               onChange={(excluded) => changeFilter({ [ResultFilterParams.ExcludedSchemaLanguages]: excluded })}
-            />
-          </Box>
+            />,
+          )}
+        {group(
+          "updated",
+          t("last-updated"),
+          <Box sx={dateRangeLayout}>
+            <Box sx={dateLayout}>
+              <Typography sx={{ color: "text.secondary" }}>{t("from")}</Typography>
+              {dateField(ResultFilterParams.UpdatedFrom)}
+            </Box>
+            <Box sx={dateLayout}>
+              <Typography sx={{ color: "text.secondary" }}>{t("to")}</Typography>
+              {dateField(ResultFilterParams.UpdatedTo)}
+            </Box>
+          </Box>,
         )}
-      </Box>
-      <Box sx={{ ...rowLayout, pt: 6, borderTop: 1, borderColor: "border.default" }}>
-        <Box sx={{ ...columnLayout, flexBasis: 348 }}>
-          <SectionHeading>{t("referenced-models")}</SectionHeading>
+        {group(
+          "referencedModels",
+          t("referenced-models"),
           <Autocomplete
             multiple
             // A model name from a shared link stays shown even when this result references no such model.
@@ -185,55 +295,20 @@ export function Filter({ id, models, repositoryTree, onClose }) {
               changeFilter({ [ResultFilterParams.ReferencedModels]: referencedModels })
             }
             renderInput={(params) => <TextField {...params} type="text" placeholder={t("model-name")} />}
-          />
-          {options.hasReferencedModelResults && (
-            <FormGroup>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={filter.hideReferencedModelResults}
-                    onChange={(event) =>
-                      changeFilter({ [ResultFilterParams.HideReferencedModelResults]: event.target.checked })
-                    }
-                  />
-                }
-                label={t("hide-results-for-depends-on-models")}
-              />
-            </FormGroup>
-          )}
-        </Box>
-        <Box sx={{ ...columnLayout, flexBasis: 460 }}>
-          <SectionHeading>{t("last-updated")}</SectionHeading>
-          <Box sx={dateRangeLayout}>
-            <Box sx={dateLayout}>
-              <Typography sx={{ color: "text.secondary" }}>{t("from")}</Typography>
-              {dateField(ResultFilterParams.UpdatedFrom)}
-            </Box>
-            <Box sx={dateLayout}>
-              <Typography sx={{ color: "text.secondary" }}>{t("to")}</Typography>
-              {dateField(ResultFilterParams.UpdatedTo)}
-            </Box>
-          </Box>
-        </Box>
+          />,
+        )}
       </Box>
-      {/* Filters apply as soon as they change, so the panel needs no button to apply them, only one to undo them. */}
-      {hasResultFilter(searchParams) && (
-        <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-          <Button onClick={reset} variant="text">
+      {inDrawer && (
+        <Box sx={drawerFooterLayout}>
+          <Button variant="outlined" disabled={!isFiltered} onClick={reset}>
             {t("reset")}
+          </Button>
+          <Button variant="contained" onClick={onClose} sx={{ flex: 1 }}>
+            {t("show-models", { count: resultCount })}
           </Button>
         </Box>
       )}
-    </Card>
-  );
-}
-
-/** The heading of a group of filters. */
-function SectionHeading({ children }) {
-  return (
-    <Typography component="h3" variant="subtitle2" sx={{ color: "text.secondary" }}>
-      {children}
-    </Typography>
+    </>
   );
 }
 
@@ -241,12 +316,12 @@ function SectionHeading({ children }) {
  * Checkboxes for the options of one filter, each checked unless excluded, below an "all" checkbox for all of them.
  * onChange gets the new list of excluded options.
  */
-function OptionGroup({ options, excluded, label = (option) => option, onChange, listSx }) {
+function OptionGroup({ options, excluded, label = (option) => option, onChange }) {
   const { t } = useTranslation("common");
   const excludedCount = options.filter((option) => excluded.includes(option)).length;
   const othersExcluded = without(excluded, options);
   return (
-    <>
+    <Box>
       <FormGroup>
         <FormControlLabel
           control={
@@ -259,27 +334,25 @@ function OptionGroup({ options, excluded, label = (option) => option, onChange, 
           label={t("all")}
         />
       </FormGroup>
-      <Box sx={listSx}>
-        {options.map((option) => (
-          // Indented to the text of "all"; a label too long for the column ends in an ellipsis, with the whole text on
-          // hover and as the checkbox's name.
-          <FormGroup sx={{ marginLeft: 7 }} key={option}>
-            <FormControlLabel
-              sx={{ maxWidth: "100%", "& .MuiFormControlLabel-label": { minWidth: 0 } }}
-              slotProps={{ typography: { noWrap: true, title: label(option) } }}
-              control={
-                <Checkbox
-                  checked={!excluded.includes(option)}
-                  onChange={(event) =>
-                    onChange(event.target.checked ? without(excluded, [option]) : [...excluded, option])
-                  }
-                />
-              }
-              label={label(option)}
-            />
-          </FormGroup>
-        ))}
-      </Box>
-    </>
+      {options.map((option) => (
+        // Indented to the text of "all"; a label too long for the sidebar ends in an ellipsis, with the whole text on
+        // hover and as the checkbox's name.
+        <FormGroup sx={{ marginLeft: 7 }} key={option}>
+          <FormControlLabel
+            sx={{ maxWidth: "100%", "& .MuiFormControlLabel-label": { minWidth: 0 } }}
+            slotProps={{ typography: { noWrap: true, title: label(option) } }}
+            control={
+              <Checkbox
+                checked={!excluded.includes(option)}
+                onChange={(event) =>
+                  onChange(event.target.checked ? without(excluded, [option]) : [...excluded, option])
+                }
+              />
+            }
+            label={label(option)}
+          />
+        </FormGroup>
+      ))}
+    </Box>
   );
 }

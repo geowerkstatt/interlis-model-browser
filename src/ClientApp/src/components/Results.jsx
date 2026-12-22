@@ -1,17 +1,20 @@
 import { useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Link as RouterLink, useSearchParams } from "react-router";
 import {
   Box,
   Button,
+  Card,
   Chip,
   CircularProgress,
+  Drawer,
   Link,
   Pagination,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import FilterAltRoundedIcon from "@mui/icons-material/FilterAltRounded";
 import HubRoundedIcon from "@mui/icons-material/HubRounded";
@@ -22,7 +25,7 @@ import ViewColumnRoundedIcon from "@mui/icons-material/ViewColumnRounded";
 import { useTranslation } from "react-i18next";
 import { Filter } from "./Filter";
 import { ResultCard } from "./ResultCard";
-import { filterModels, hasResultFilter, readResultFilter } from "./ResultFilter";
+import { filterModels, readResultFilter } from "./ResultFilter";
 import { SchemaLanguages } from "./SchemaLanguages";
 import {
   LIST_PAGE_SIZE,
@@ -35,6 +38,7 @@ import {
   withChanges,
 } from "./SearchParams";
 import { formatDate, noValue } from "./Utils";
+import { readPreference, storePreference } from "./storedPreference";
 import { ColumnsPanelTrigger, DataGrid, Toolbar, useGridRootProps } from "@mui/x-data-grid";
 
 /** The table's toolbar: the button that opens the column chooser. */
@@ -47,8 +51,30 @@ function ColumnsToolbar() {
   );
 }
 
-const FILTER_PANEL_ID = "result-filter";
+const FILTER_TITLE_ID = "result-filter-title";
+// Whether the reader folded the filter sidebar away, kept by the browser rather than in the URL: it changes no result.
+const filterFoldedKey = "filter.folded";
 const noModels = [];
+
+// From md on, the filter is a sidebar beside the results, 296 px wide and 32 px from them. Where the search band sticks,
+// it sticks 8 px below the band and scrolls on its own when taller than the window, 24 px short of its lower edge.
+// Narrower windows show the filter in a drawer instead.
+const sidebarWidth = 296;
+const sidebarBottomGap = 24;
+const pageLayout = { display: "flex", alignItems: "flex-start", gap: 8 };
+const contentLayout = { flex: 1, minWidth: 0 };
+const sidebarLayout = ({ stickySearch: { media, scrollMargin } }) => ({
+  flex: `0 0 ${sidebarWidth}px`,
+  minWidth: 0,
+  [media]: {
+    position: "sticky",
+    top: scrollMargin.sm,
+    maxHeight: `calc(100vh - ${scrollMargin.sm + sidebarBottomGap}px)`,
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+  },
+});
+const drawerLayout = { width: "min(360px, calc(100vw - 32px))", display: "flex", flexDirection: "column" };
 
 // The header row: the heading and the view tools, which move below it when both do not fit beside each other. It is at
 // least as tall as the tools are designed, 42 px, so the heading sits centered on a whole pixel.
@@ -114,8 +140,8 @@ function FoundViaReferencedModel() {
 }
 
 /**
- * The results of a search: their number, the view tools, the filter panel and the models as a list of cards or as a
- * table, one page at a time. `models` is null while the search loads, `failed` tells that it failed. What a screen
+ * The results of a search: their number, the view tools, the filter beside them or in a drawer, and the models as a list
+ * of cards or as a table, one page at a time. `models` is null while the search loads, `failed` tells that it failed. What a screen
  * reader should hear without moving its focus, that the search runs, the number of models and any hint, goes into
  * `announcer`, the element of a status region that stays on the page.
  */
@@ -123,13 +149,15 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   const { t, i18n } = useTranslation("common");
   const [searchParams, setSearchParams] = useSearchParams();
   const isLoading = models === null && !failed;
-  // The panel lists the repositories of the tree, which a search without matches does not have.
+  // The filter lists the repositories of the tree, which a search without matches does not have.
   const canFilter = searchParams.get(SearchParams.HideFilter) !== "true" && !!repositoryTree;
-  // Opening and closing the panel changes no result, so it is no part of the URL. A URL with panel filters opens it.
-  const [isFilterOpen, setIsFilterOpen] = useState(() => hasResultFilter(searchParams));
+  const isWide = useMediaQuery((theme) => theme.breakpoints.up("md"), { noSsr: true });
+  const [isFilterFolded, setIsFilterFolded] = useState(() => readPreference(filterFoldedKey, false) === true);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const heading = useRef(null);
   const filterButton = useRef(null);
-  // Without the panel nothing could show or remove its filters, so they do not apply.
+  const filterTitle = useRef(null);
+  // Without the filter nothing could show or remove its filters, so they do not apply.
   const filteredModels = useMemo(() => {
     if (!models) {
       return noModels;
@@ -269,11 +297,29 @@ export function Results({ models, repositoryTree, failed, announcer }) {
     [t, i18n.language],
   );
 
-  // The close button leaves with the panel, so the focus goes back to the button that opens it.
-  const closeFilter = () => {
-    setIsFilterOpen(false);
-    filterButton.current?.focus();
+  // Folding takes the sidebar and its button away, so the focus moves on to the button that brings it back, and from
+  // there to the sidebar's title. flushSync renders the change first, so the element to focus is there.
+  const foldFilter = (folded) => {
+    flushSync(() => setIsFilterFolded(folded));
+    storePreference(filterFoldedKey, folded);
+    (folded ? filterButton : filterTitle).current?.focus();
   };
+
+  const showsSidebar = canFilter && isWide && !isFilterFolded;
+  const showsFilterButton = canFilter && (!isWide || isFilterFolded);
+  const openFilter = () => (isWide ? foldFilter(false) : setIsDrawerOpen(true));
+  const filter = (variant) => (
+    <Filter
+      variant={variant}
+      titleId={FILTER_TITLE_ID}
+      titleRef={filterTitle}
+      models={models}
+      repositoryTree={repositoryTree}
+      resultCount={filteredModels.length}
+      onFold={() => foldFilter(true)}
+      onClose={() => setIsDrawerOpen(false)}
+    />
+  );
 
   // The shown view stays chosen when clicked again, which gives null.
   const changeView = (event, view) => {
@@ -290,99 +336,115 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   const announcement = isLoading ? t("searching") : [title, hint].filter(Boolean).join(". ");
 
   return (
-    <Box sx={{ pb: 16 }}>
+    <Box sx={{ pb: 16, ...(showsSidebar && pageLayout) }}>
       {announcer && createPortal(announcement, announcer)}
-      {isLoading ? (
-        <Box sx={{ mt: 20, display: "flex", justifyContent: "center" }}>
-          <CircularProgress aria-label={t("searching")} />
-        </Box>
-      ) : (
-        <Box sx={headerLayout}>
-          <Box sx={{ flex: "1 1 auto" }}>
-            <Typography ref={heading} component="h1" variant="h4" tabIndex={-1} sx={headingLayout}>
-              {title}
-            </Typography>
+      {showsSidebar && (
+        <Card component="aside" variant="filter" aria-labelledby={FILTER_TITLE_ID} sx={sidebarLayout}>
+          {filter("sidebar")}
+        </Card>
+      )}
+      {canFilter && !isWide && (
+        <Drawer
+          anchor="left"
+          open={isDrawerOpen}
+          onClose={() => setIsDrawerOpen(false)}
+          slotProps={{
+            paper: { role: "dialog", "aria-modal": true, "aria-labelledby": FILTER_TITLE_ID, sx: drawerLayout },
+          }}
+        >
+          {filter("drawer")}
+        </Drawer>
+      )}
+      <Box sx={contentLayout}>
+        {isLoading ? (
+          <Box sx={{ mt: 20, display: "flex", justifyContent: "center" }}>
+            <CircularProgress aria-label={t("searching")} />
           </Box>
-          {models && (
-            <Box sx={toolsLayout}>
-              <ToggleButtonGroup
-                exclusive
-                aria-label={t("results-view")}
-                value={showsTable ? TABLE_VIEW : "list"}
-                onChange={changeView}
-              >
-                <ToggleButton value="list">
-                  <ViewListRoundedIcon />
-                  {t("list-view")}
-                </ToggleButton>
-                <ToggleButton value={TABLE_VIEW}>
-                  <TableRowsRoundedIcon />
-                  {t("grid-view")}
-                </ToggleButton>
-              </ToggleButtonGroup>
-              {canFilter && (
-                <Button
-                  ref={filterButton}
-                  variant="outlined"
-                  startIcon={<FilterAltRoundedIcon />}
-                  aria-expanded={isFilterOpen}
-                  aria-controls={isFilterOpen ? FILTER_PANEL_ID : undefined}
-                  onClick={() => setIsFilterOpen((isOpen) => !isOpen)}
-                >
-                  {t("filter")}
-                </Button>
-              )}
+        ) : (
+          <Box sx={headerLayout}>
+            <Box sx={{ flex: "1 1 auto" }}>
+              <Typography ref={heading} component="h1" variant="h4" tabIndex={-1} sx={headingLayout}>
+                {title}
+              </Typography>
             </Box>
-          )}
-        </Box>
-      )}
-      {canFilter && isFilterOpen && (
-        <Filter id={FILTER_PANEL_ID} models={models} repositoryTree={repositoryTree} onClose={closeFilter} />
-      )}
-      {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
-      {filteredModels.length > 0 && showsTable && (
-        <Box sx={{ mt: 6 }}>
-          <DataGrid
-            rows={filteredModels}
-            columns={resultTableColumns}
-            paginationModel={{ page: page - 1, pageSize }}
-            onPaginationModelChange={changeTablePagination}
-            pageSizeOptions={TABLE_PAGE_SIZES}
-            disableColumnMenu
-            disableColumnFilter
-            disableDensitySelector
-            disableRowSelectionOnClick
-            initialState={{
-              columns: {
-                columnVisibilityModel: Object.assign(
-                  {},
-                  ...resultTableColumns.map((c) => ({ [c.field]: c.initVisible ?? true })),
-                ),
-              },
-            }}
-            showToolbar
-            slots={{ toolbar: ColumnsToolbar }}
-          />
-        </Box>
-      )}
-      {filteredModels.length > 0 && !showsTable && (
-        <>
-          <Box component="ol" sx={listLayout}>
-            {filteredModels.slice((page - 1) * pageSize, page * pageSize).map((model) => (
-              <ResultCard key={model.id} model={model} detailLocation={detailLocation(model, searchParams)} />
-            ))}
+            {models && (
+              <Box sx={toolsLayout}>
+                <ToggleButtonGroup
+                  exclusive
+                  aria-label={t("results-view")}
+                  value={showsTable ? TABLE_VIEW : "list"}
+                  onChange={changeView}
+                >
+                  <ToggleButton value="list">
+                    <ViewListRoundedIcon />
+                    {t("list-view")}
+                  </ToggleButton>
+                  <ToggleButton value={TABLE_VIEW}>
+                    <TableRowsRoundedIcon />
+                    {t("grid-view")}
+                  </ToggleButton>
+                </ToggleButtonGroup>
+                {showsFilterButton && (
+                  <Button
+                    ref={filterButton}
+                    variant="outlined"
+                    startIcon={<FilterAltRoundedIcon />}
+                    aria-expanded={isWide ? !isFilterFolded : isDrawerOpen}
+                    aria-haspopup={isWide ? undefined : "dialog"}
+                    onClick={openFilter}
+                  >
+                    {t("filter")}
+                  </Button>
+                )}
+              </Box>
+            )}
           </Box>
-          {pageCount > 1 && (
-            <Pagination
-              aria-label={t("result-pages")}
-              sx={{ mt: 6 }}
-              page={page}
-              count={pageCount}
-              onChange={(event, newPage) => showPage(newPage)}
+        )}
+        {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
+        {filteredModels.length > 0 && showsTable && (
+          <Box sx={{ mt: 6 }}>
+            <DataGrid
+              rows={filteredModels}
+              columns={resultTableColumns}
+              paginationModel={{ page: page - 1, pageSize }}
+              onPaginationModelChange={changeTablePagination}
+              pageSizeOptions={TABLE_PAGE_SIZES}
+              disableColumnMenu
+              disableColumnFilter
+              disableDensitySelector
+              disableRowSelectionOnClick
+              initialState={{
+                columns: {
+                  columnVisibilityModel: Object.assign(
+                    {},
+                    ...resultTableColumns.map((c) => ({ [c.field]: c.initVisible ?? true })),
+                  ),
+                },
+              }}
+              showToolbar
+              slots={{ toolbar: ColumnsToolbar }}
             />
-          )}
-        </>
-      )}
+          </Box>
+        )}
+        {filteredModels.length > 0 && !showsTable && (
+          <>
+            <Box component="ol" sx={listLayout}>
+              {filteredModels.slice((page - 1) * pageSize, page * pageSize).map((model) => (
+                <ResultCard key={model.id} model={model} detailLocation={detailLocation(model, searchParams)} />
+              ))}
+            </Box>
+            {pageCount > 1 && (
+              <Pagination
+                aria-label={t("result-pages")}
+                sx={{ mt: 6 }}
+                page={page}
+                count={pageCount}
+                onChange={(event, newPage) => showPage(newPage)}
+              />
+            )}
+          </>
+        )}
+      </Box>
     </Box>
   );
 }

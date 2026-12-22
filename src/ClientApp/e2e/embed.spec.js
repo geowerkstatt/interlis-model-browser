@@ -12,7 +12,7 @@ async function openEmbedDialog(page) {
 const iframeTag = (dialog) => dialog.getByRole("textbox", { name: "iFrame-Tag" });
 const embedTag = (dialog) => dialog.getByRole("textbox", { name: "Embed-Tag" });
 
-test("sends the filters of an embedded link with every search and hides the filter button", async ({ page }) => {
+test("sends the filters of an embedded link with every search and hides the filter", async ({ page }) => {
   const requests = await mockApi(page);
   const embeddedLink =
     "/?query=Wasser&hideFilter=true&schemaLanguages=ili2_4&issuers=https%3A%2F%2Fwww.geo.admin.ch&dependsOnModels=Units";
@@ -28,6 +28,7 @@ test("sends the filters of an embedded link with every search and hides the filt
     expect(sent.getAll("dependsOnModels")).toEqual(["Units"]);
   }
   await expect(page.getByRole("button", { name: "Filter", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Filter", exact: true })).toHaveCount(0);
 });
 
 test("lists only the models of the repositories named in an embedded link", async ({ page }) => {

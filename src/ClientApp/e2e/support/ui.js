@@ -1,3 +1,5 @@
+import { expect } from "@playwright/test";
+
 /** The search field, an MUI Autocomplete. */
 export const searchInput = (page) => page.getByRole("combobox", { name: "Nach INTERLIS-Modellen suchen" });
 
@@ -32,10 +34,20 @@ export const modelLinks = (page) => page.getByRole("link").and(page.locator('[hr
 export const resultCards = (page) =>
   page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2 }) });
 
-/** The button that opens and closes the filter panel. */
+/** The button that shows the filter: the folded sidebar on wide windows, the drawer on narrow ones. */
 export const filterButton = (page) => page.getByRole("button", { name: "Filter", exact: true });
 
-/** The filter panel, a region named by its title. */
-export const filterPanel = (page) => page.getByRole("region", { name: "Filter", exact: true });
+/** The filter: the sidebar beside the results on wide windows, a drawer on narrow ones, both named by their title. */
+export const filterPanel = (page) =>
+  page
+    .getByRole("complementary", { name: "Filter", exact: true })
+    .or(page.getByRole("dialog", { name: "Filter", exact: true }));
 
-export const openFilter = (page) => filterButton(page).click();
+/** Shows the filter once the results are there: wide windows show the sidebar already, narrow ones open the drawer. */
+export async function openFilter(page) {
+  await expect(resultCount(page)).toBeVisible();
+  if (await filterButton(page).isVisible()) {
+    await filterButton(page).click();
+  }
+  await expect(filterPanel(page)).toBeVisible();
+}

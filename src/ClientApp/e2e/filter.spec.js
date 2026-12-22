@@ -115,6 +115,7 @@ test("filters by repository together with its sub-repositories", async ({ page }
 });
 
 test("filters by referenced model", async ({ page }) => {
+  await page.getByRole("button", { name: "Referenzierte Modelle", exact: true }).click();
   await page.getByPlaceholder("Modellbezeichnung").click();
   await page.getByRole("option", { name: "CHAdminCodes_V1" }).click();
 
@@ -158,7 +159,7 @@ test("brings back all results with reset", async ({ page }) => {
   await checkbox(page, "INTERLIS 2.4").uncheck();
   await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
 
-  await page.getByRole("button", { name: "Zurücksetzen", exact: true }).click();
+  await page.getByRole("button", { name: "Alle zurücksetzen", exact: true }).click();
 
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
 });
