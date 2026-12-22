@@ -7,8 +7,9 @@
  *   before the domain. So https://models.geo.admin.ch/BLW, http://models.geo.admin.ch/blw/ and https://www.blw.admin.ch
  *   are one office. This compares names only: within a domain, one owner assigns both the paths and the hosts.
  *
- * A mail address is an office of its own in the domain of its host. The filter selects a domain by its name and an
- * office by "domain/office" in lower case, for example admin.ch/blw.
+ * A mail address is an office of its own in the domain of its host, and a text that is no address a domain of its own.
+ * The filter selects a domain by its name and an office by "domain/office", both in lower case, for example
+ * admin.ch/blw.
  */
 
 /** The value that selects the models without an issuer. */
@@ -16,15 +17,17 @@ const NO_ISSUER = "-";
 
 const schemePattern = /^(mailto:|[a-z][a-z0-9+.-]*:\/\/)/i;
 
+const withoutExtraSlashes = (text) => text.replace(/\/{2,}/g, "/").replace(/^\/|\/$/g, "");
+
 /** The address without what does not tell issuers apart: scheme, "www.", query, doubled and closing slashes. */
 const plainAddressOf = (issuer) =>
-  issuer
-    .trim()
-    .replace(schemePattern, "")
-    .replace(/^www\./i, "")
-    .replace(/[?#].*$/, "")
-    .replace(/\/{2,}/g, "/")
-    .replace(/^\/|\/$/g, "");
+  withoutExtraSlashes(
+    issuer
+      .trim()
+      .replace(schemePattern, "")
+      .replace(/^www\./i, "")
+      .replace(/[?#].*$/, ""),
+  );
 
 /**
  * The parts of an issuer as a model states it: `domain` and `office` are the values that select it. `name` is the
@@ -33,23 +36,38 @@ const plainAddressOf = (issuer) =>
  */
 export function issuerPartsOf(issuer) {
   const address = plainAddressOf(issuer ?? "");
-  if (!address) {
+  if (!address || address === NO_ISSUER) {
     return { domain: NO_ISSUER, office: null, name: null, address: null };
   }
   const [location, ...path] = address.split("/");
-  const hostLabels = location.split("@").at(-1).replace(/:\d+$/, "").toLowerCase().split(".");
-  const domain = hostLabels.slice(-2).join(".");
-  const subdomain = hostLabels.slice(0, -2).join(".");
+  const host = location.split("@").at(-1).replace(/:\d+$/, "").replace(/\.+$/, "").toLowerCase();
+  if (!host || /\s/.test(host)) {
+    // A slash separates the office from its domain in the values, so the domain itself cannot hold one.
+    const domain = address.replaceAll("/", " ").trim().toLowerCase();
+    return { domain, office: `${domain}/${domain}`, name: null, address };
+  }
+  const labels = host.split(".");
+  const domain = labels.slice(-2).join(".");
+  const subdomain = labels.slice(0, -2).join(".");
   const name = location.includes("@") ? location : path.join("/").replace(/^models(\/|$)/i, "");
   return { domain, office: `${domain}/${(name || subdomain || domain).toLowerCase()}`, name: name || null, address };
 }
 
-/** The domain of a selected value, which is the value itself when it selects a whole domain. */
-const domainOf = (value) => value.split("/")[0];
+/** The domain of a value, which is the value itself when it stands for a whole domain. */
+export const domainOf = (value) => value.split("/")[0];
 
-/** Drops the offices of domains that are selected as a whole, which a link written by hand can hold side by side. */
-export const withoutCoveredOffices = (selected) =>
-  selected.filter((value) => domainOf(value) === value || !selected.includes(domainOf(value)));
+/** A value of a link as the filter writes it. An issuer as the models state it selects its office. */
+const normalizedValueOf = (value) =>
+  schemePattern.test(value) ? issuerPartsOf(value).office : withoutExtraSlashes(value.trim()).toLowerCase();
+
+/**
+ * The selection that the values of a link stand for, also when they are written by hand: each value once, and no office
+ * of a domain that is selected as a whole.
+ */
+export function issuerSelectionOf(values) {
+  const selected = [...new Set(values.map(normalizedValueOf).filter(Boolean))];
+  return selected.filter((value) => domainOf(value) === value || !selected.includes(domainOf(value)));
+}
 
 /** Selects the whole domain, in place of single offices of it, or removes it. */
 export const toggleDomain = (selected, domain, isChecked) => {
@@ -136,7 +154,8 @@ export function issuerLabel(value, domains, t) {
 
 /**
  * The domains with their offices in the order to show: the most frequent in the result first, models without an issuer
- * last. A selected value that the result lacks is part of it.
+ * last. A selected value that the result lacks is part of it. `isWhole` and `isPartial` tell how much of a domain is
+ * selected. `shownOffices` are its offices once it is selected; a whole domain with a single office shows none.
  */
 export function issuerTreeOf(domains, selected) {
   const values = [...new Set([...domains.keys(), ...selected.map(domainOf)])];
@@ -144,7 +163,13 @@ export function issuerTreeOf(domains, selected) {
   const isNone = (domain) => (domain === NO_ISSUER ? 1 : 0);
   return values
     .sort((a, b) => isNone(a) - isNone(b) || countOf(b) - countOf(a) || a.localeCompare(b))
-    .map((domain) => ({ domain, offices: officesOf(domain, domains, selected) }));
+    .map((domain) => {
+      const offices = officesOf(domain, domains, selected);
+      const isWhole = selected.includes(domain);
+      const isPartial = offices.some((office) => selected.includes(office));
+      const showsOffices = isPartial || (isWhole && offices.length > 1);
+      return { domain, isWhole, isPartial, shownOffices: showsOffices ? offices : [] };
+    });
 }
 
 function officesOf(domain, domains, selected) {

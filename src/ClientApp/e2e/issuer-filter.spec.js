@@ -232,3 +232,97 @@ test("keeps long addresses and their numbers within the sidebar", async ({ page 
     expect(x + width).toBeLessThanOrEqual(sidebar.x + sidebar.width - 16);
   }
 });
+
+test("leaves the other office selected when one of two goes, by its box or its chip", async ({ page }) => {
+  await page.goto("/?query=Wasser&issuer=admin.ch/bafu&issuer=admin.ch/blw&issuer=admin.ch/geo");
+  await expect(resultCount(page)).toHaveText("8 Modelle gefunden");
+
+  await filterOption(page, "BAFU").uncheck();
+
+  await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+  await expect(page).toHaveURL(/\/\?query=Wasser&issuer=admin\.ch%2Fblw&issuer=admin\.ch%2Fgeo$/);
+  await expect(filterOption(page, "admin.ch")).toBeChecked({ indeterminate: true });
+
+  await removeChip(page, "Herausgeber admin.ch › geo.admin.ch").click();
+
+  await expect(modelLinks(page)).toHaveText(["Blw_A", "Blw_B", "Blw_C"]);
+  await expect(filterOption(page, "BLW")).toBeChecked();
+  await expect(filterOption(page, "admin.ch")).toBeChecked({ indeterminate: true });
+});
+
+test("works with the keyboard and keeps the focus when an office goes away with its tick", async ({ page }) => {
+  await mockApi(page, { search: () => ({ json: resultOf([["Vaud_A", "https://www.vd.ch"]]) }) });
+  await page.goto("/?query=Wasser&issuer=vd.ch/vd.ch&issuer=admin.ch/blw");
+  const office = (domain) => page.getByRole("group", { name: domain, exact: true }).getByRole("checkbox");
+
+  // The only office of the result's domain, whose list closes.
+  await office("vd.ch").focus();
+  await page.keyboard.press("Space");
+  await expect(office("vd.ch")).toHaveCount(0);
+  await expect(filterOption(page, "vd.ch")).toBeFocused();
+  await expect(filterOption(page, "vd.ch")).toBeChecked();
+
+  // An office that the result lacks.
+  await office("admin.ch").focus();
+  await page.keyboard.press("Space");
+  await expect(office("admin.ch")).toHaveCount(0);
+  await expect(filterOption(page, "admin.ch")).toBeFocused();
+});
+
+test("keeps the focus on an office that stays in the list", async ({ page }) => {
+  await page.goto("/?query=Wasser&issuer=admin.ch/blw");
+  await filterOption(page, "BLW").focus();
+  await page.keyboard.press("Space");
+
+  await expect(filterOption(page, "admin.ch")).toBeChecked();
+  await expect(filterOption(page, "BLW")).toBeFocused();
+
+  await filterOption(page, "BLW").press("Space");
+  await filterOption(page, "admin.ch").press("Space");
+
+  await expect(filterOption(page, "admin.ch")).toBeChecked();
+  await expect(filterOption(page, "admin.ch")).toBeFocused();
+});
+
+for (const [title, value, models] of [
+  ["an office in capitals", "admin.ch/BLW", ["Blw_A", "Blw_B", "Blw_C"]],
+  ["a domain in capitals", "VD.ch", ["Vaud_A"]],
+  ["a domain with a closing slash", "vd.ch/", ["Vaud_A"]],
+  ["an issuer as the models state it", "https://www.blw.admin.ch", ["Blw_A", "Blw_B", "Blw_C"]],
+  ["a mail address as the models state it", "mailto:info@blw.admin.ch", ["Mail_A"]],
+]) {
+  test(`reads ${title} from a link`, async ({ page }) => {
+    await page.goto(`/?query=Wasser&issuer=${encodeURIComponent(value)}`);
+
+    await expect(modelLinks(page)).toHaveText(models);
+    await expect(chips(page)).toHaveCount(1);
+  });
+}
+
+test("finds a place for issuers that are no plain address", async ({ page }) => {
+  await mockApi(page, {
+    search: () => ({
+      json: resultOf([
+        ["Dot", "https://www.geo.admin.ch."],
+        ["Port", "https://geo.admin.ch:8080/?lang=de#top"],
+        ["Mail", "mailto:info@"],
+        ["Text", "Dr. Muster Ing. AG / Aarau"],
+        ["Dash", "-"],
+        ["Empty", " "],
+      ]),
+    }),
+  });
+  await page.goto("/?query=Wasser");
+
+  await expectOptions(page, "Herausgeber", [
+    "admin.ch, 2 Modelle",
+    "dr. muster ing. ag aarau, 1 Modell",
+    "info@, 1 Modell",
+    "Ohne Angabe, 2 Modelle",
+  ]);
+
+  await filterOption(page, "info@").check();
+  await filterOption(page, "dr. muster ing. ag aarau").check();
+
+  await expect(modelLinks(page)).toHaveText(["Mail", "Text"]);
+});

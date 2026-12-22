@@ -50,6 +50,7 @@ export const FilterOption = memo(function FilterOption({
       sx={optionLayout}
       control={
         <Checkbox
+          value={value}
           checked={isSelected}
           indeterminate={isPartial}
           onChange={(event) => onToggle(value, event.target.checked)}

@@ -1,10 +1,18 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useRef } from "react";
 import { FormGroup } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { useStableCallback } from "../useStableCallback";
 import { FilterOption } from "./FilterOption";
 import { FilterSection } from "./FilterSection";
-import { describeOffice, domainLabel, issuersByDomain, issuerTreeOf, toggleDomain, toggleOffice } from "./issuers";
+import {
+  describeOffice,
+  domainLabel,
+  domainOf,
+  issuersByDomain,
+  issuerTreeOf,
+  toggleDomain,
+  toggleOffice,
+} from "./issuers";
 
 // Without wrapping, a long address cannot widen the list beyond the sidebar.
 const listLayout = { flexWrap: "nowrap" };
@@ -21,10 +29,21 @@ const officesLayout = { ml: 2, pl: 4.5, mb: 2, borderLeft: 2, borderColor: "bord
  */
 export function IssuerFilter({ models, selected, counts, open, onToggle, onChange }) {
   const { t } = useTranslation("common");
+  const list = useRef(null);
   const domains = useMemo(() => issuersByDomain(models), [models]);
   const tree = useMemo(() => issuerTreeOf(domains, selected), [domains, selected]);
   const changeDomain = useStableCallback((domain, isChecked) => onChange(toggleDomain(selected, domain, isChecked)));
-  const changeOffice = useStableCallback((office, isChecked) => onChange(toggleOffice(selected, office, isChecked)));
+
+  const changeOffice = useStableCallback((office, isChecked) => {
+    const changed = toggleOffice(selected, office, isChecked);
+    const domain = domainOf(office);
+    const staysShown = issuerTreeOf(domains, changed).some(({ shownOffices }) => shownOffices.includes(office));
+    // The box of an office that goes away with its tick hands the focus to its domain, or the page would lose it.
+    if (!staysShown) {
+      [...list.current.querySelectorAll("input")].find((input) => input.value === domain)?.focus();
+    }
+    onChange(changed);
+  });
 
   if (tree.length === 0) {
     return null;
@@ -37,10 +56,8 @@ export function IssuerFilter({ models, selected, counts, open, onToggle, onChang
       open={open}
       onToggle={onToggle}
     >
-      <FormGroup sx={listLayout}>
-        {tree.map(({ domain, offices }, domainIndex) => {
-          const isWhole = selected.includes(domain);
-          const isPartial = offices.some((office) => selected.includes(office));
+      <FormGroup ref={list} sx={listLayout}>
+        {tree.map(({ domain, isWhole, isPartial, shownOffices }, domainIndex) => {
           const label = domainLabel(domain, t);
           return (
             <Fragment key={domain}>
@@ -52,9 +69,9 @@ export function IssuerFilter({ models, selected, counts, open, onToggle, onChang
                 isPartial={isPartial}
                 onToggle={changeDomain}
               />
-              {(isPartial || (isWhole && offices.length > 1)) && (
+              {shownOffices.length > 0 && (
                 <FormGroup role="group" aria-label={label} sx={officesLayout}>
-                  {offices.map((office, officeIndex) => {
+                  {shownOffices.map((office, officeIndex) => {
                     const { label: officeLabel, addresses } = describeOffice(office, domains);
                     return (
                       <FilterOption

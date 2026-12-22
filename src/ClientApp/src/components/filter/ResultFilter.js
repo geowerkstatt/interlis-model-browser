@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { withoutCoveredOffices } from "./issuers";
+import { issuerSelectionOf } from "./issuers";
 
 /**
  * The URL parameters of the filter beside the results. They filter the loaded result in the browser, while the fixed
@@ -39,7 +39,7 @@ const readValues = (searchParams, key) => [...new Set(searchParams.getAll(key).f
 
 export const readResultFilter = (searchParams) => ({
   repositories: readValues(searchParams, ResultFilterParams.Repositories),
-  issuers: withoutCoveredOffices(readValues(searchParams, ResultFilterParams.Issuers)),
+  issuers: issuerSelectionOf(searchParams.getAll(ResultFilterParams.Issuers)),
   schemaLanguages: readValues(searchParams, ResultFilterParams.SchemaLanguages),
   referencedModels: readValues(searchParams, ResultFilterParams.ReferencedModels),
   updatedFrom: readDate(searchParams, ResultFilterParams.UpdatedFrom),
