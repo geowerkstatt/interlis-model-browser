@@ -124,11 +124,16 @@ async function fetchSearchResults(query, filters, signal) {
   return { repositoryTree, models: getAllModels(repositoryTree).sort(byRelevanceTo(query)) };
 }
 
-/** Exact name match first, then direct matches before dependsOnModel matches, then newest. */
+/**
+ * Exact name match first, then names that start with the query, then direct matches before dependsOnModel matches,
+ * then newest. Names compare regardless of upper and lower case.
+ */
 function byRelevanceTo(query) {
   const isExactMatch = (model) => model.name.toLowerCase() === query.toLowerCase();
+  const startsWithQuery = (model) => model.name.toLowerCase().startsWith(query.toLowerCase());
   return (a, b) =>
     isExactMatch(b) - isExactMatch(a) ||
+    startsWithQuery(b) - startsWithQuery(a) ||
     a.isDependOnModelResult - b.isDependOnModelResult ||
     new Date(b.publishingDate) - new Date(a.publishingDate);
 }

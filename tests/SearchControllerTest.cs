@@ -382,57 +382,25 @@ public class SearchControllerTest
     }
 
     [TestMethod]
-    public async Task GetSearchSuggestions()
+    public async Task GetSearchSuggestionsReturnsTenNamesStartingWithQueryFirst()
     {
-        const string query = "and";
-        var suggestions = await controller.GetSearchSuggestions(query);
-        var search = await controller.Search(query);
-        Assert.IsNotNull(search);
+        // 32 models match "con", two of them named Bedfordshire; only the first two names below start with "con".
+        var suggestions = await controller.GetSearchSuggestions("con");
 
-        CollectionAssert.AreEquivalent(new[]
+        CollectionAssert.AreEqual(new[]
             {
-                "back-end_grey_JBOD",
-                "transition_vortals",
-                "Iceland Krona_New Israeli Sheqel_matrix_Oklahoma",
-                "Handcrafted Fresh Hat_metrics_invoice",
-                "Handcrafted Rubber Tuna_Sudanese Pound_syndicate",
-                "Iowa_Junctions",
-                "Handcrafted Granite Ball_Associate_haptic_Money Market Account_Beauty",
-                "bandwidth_auxiliary_Incredible",
-                "violet_Metal_calculating",
-                "maroon_synthesizing_Awesome",
-                "index_transmitting_generate_24/7_Run",
-                "Virgin Islands, U.S._withdrawal_CFA Franc BCEAO_THX",
-                "capability_Unbranded Granite Table_Intelligent Cotton Table_static",
-                "circuit_impactful_Organic",
-                "SSL_cutting-edge_Global_platforms",
-                "Interactions_convergence_static",
-                "Via_West Virginia_withdrawal",
-                "deposit",
-                "Soft_Health_facilitate_Cotton",
-                "bandwidth_Refined Fresh Shoes",
-                "back-end_benchmark_Legacy_Future_Crescent",
-                "North Dakota_bypass_Gorgeous Steel Keyboard",
-                "full-range_Kenyan Shilling_experiences_Money Market Account_Officer",
-                "connecting_Distributed_Florida_mission-critical_Awesome Wooden Bacon",
-                "Global_Licensed",
-                "Generic Plastic Cheese_Infrastructure_Intelligent_quantify",
-                "IB_Health_sky blue",
-                "Small_withdrawal_transition_Response_Response",
-                "initiatives_Customer_neural_Bedfordshire_integrate",
                 "Configurable_Division_Underpass",
-                "reinvent_maroon_Washington_connect_clear-thinking",
-                "Beauty, Industrial & Garden_enhance_Executive_Unions",
-                "Home, Music & Toys_User-centric_Dominican Peso_Lights_Savings Account",
+                "connecting_Distributed_Florida_mission-critical_Awesome Wooden Bacon",
+                "back-end_grey_JBOD",
                 "Bedfordshire",
-                "attitude_primary_compress_reboot",
-                "relationships_Coordinator",
-                "Business-focused_payment_application",
-                "homogeneous_Customizable_SSL_lavender",
+                "Borders_Refined_Republic of Korea",
+                "Brooks_solid state_system_Viaduct_exploit",
+                "Customer",
+                "deposit_payment",
+                "dot-com",
+                "Engineer_Hill_Solutions_Practical_Michigan",
             },
             suggestions.ToArray());
-
-        CollectionAssert.AreEquivalent(search.GetAllModels().Select(x => x.Name).ToList(), suggestions.ToList());
     }
 
     [TestMethod]
@@ -461,7 +429,7 @@ public class SearchControllerTest
         const string query = "a";
         var repositoryNames = new[] { context.Repositories.Single(r => r.HostNameId == "valentine.net").Name };
         (await controller.GetSearchSuggestions(query))
-            .AssertCount(88, "Precondition: models of other repositories match the query too.");
+            .AssertCount(10, "Precondition: models of other repositories match the query too.");
 
         var suggestions = await controller.GetSearchSuggestions(query, repositoryNames);
 
