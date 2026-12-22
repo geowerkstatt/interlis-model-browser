@@ -14,7 +14,8 @@ export const repositories = {
 /** The md5 of the test model with the given id: the id padded with zeros to 32 characters. */
 export const md5Of = (id) => String(id).padStart(32, "0");
 
-const model = (
+/** A model of the repository in the shape of the response; specs build results of their own with it. */
+export const model = (
   repository,
   { id, name, schemaLanguage, issuer, published, isDependOnModelResult = false, dependsOnModel = [] },
 ) => ({
@@ -39,7 +40,8 @@ const model = (
   uri: `${repository.uri}${name}.ili`,
 });
 
-const repositoryNode = (repository, models, subsidiarySites = []) => ({
+/** A node of the repository tree with its models and the repositories below it. */
+export const repositoryNode = (repository, models, subsidiarySites = []) => ({
   hostNameId: repository.uri,
   uri: repository.uri,
   name: repository.name,

@@ -1,0 +1,158 @@
+import { useRef } from "react";
+import { Box, Button, Chip, IconButton, Typography } from "@mui/material";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import dayjs from "dayjs";
+import { useTranslation } from "react-i18next";
+import { schemaLanguageLabel } from "../SchemaLanguages";
+import { formatDate } from "../Utils";
+import { describeRepository, repositoriesByName } from "./repositories";
+import { ResultFilterParams } from "./ResultFilter";
+import { useResultFilter } from "./useResultFilter";
+
+const rowLayout = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2, mt: 4 };
+const listLayout = { display: "flex", flexWrap: "wrap", gap: 2, maxWidth: "100%", listStyle: "none", m: 0, p: 0 };
+const itemLayout = { maxWidth: "100%" };
+const valueLayout = { minWidth: 0, fontWeight: "fontWeightMedium", overflow: "hidden", textOverflow: "ellipsis" };
+
+// Interpolated values are names and addresses, which React escapes itself.
+const verbatim = { interpolation: { escapeValue: false } };
+
+/** The date range of the filter as the chip shows it, in the UI language; null without a range. */
+function dateRangeOf(filter, t, language) {
+  const format = (date) => formatDate(dayjs(date).toDate(), language);
+  const { updatedFrom: from, updatedTo: to } = filter;
+  if (from && to) {
+    return t("date-range", { from: format(from), to: format(to) });
+  }
+  if (from || to) {
+    return from ? t("date-from", { date: format(from) }) : t("date-until", { date: format(to) });
+  }
+  return null;
+}
+
+/** One chip per selected value, each with its group, its value and the URL changes that remove it. */
+function chipsOf(filter, repositoryTree, t, language) {
+  const repositories = repositoriesByName(repositoryTree);
+  const without = (values, value) => values.filter((other) => other !== value);
+  const valueChips = (group, param, values, labelOf) =>
+    values.map((value) => ({
+      key: `${param}=${value}`,
+      group,
+      value: labelOf(value),
+      changes: { [param]: without(values, value) },
+    }));
+  const dateRange = dateRangeOf(filter, t, language);
+
+  return [
+    ...valueChips(
+      t("model-repository"),
+      ResultFilterParams.Repositories,
+      filter.repositories,
+      (name) => describeRepository(name, repositories.get(name), t).label,
+    ),
+    ...valueChips(t("issuer"), ResultFilterParams.Issuers, filter.issuers, (issuer) => issuer),
+    ...valueChips(
+      t("schema-language"),
+      ResultFilterParams.SchemaLanguages,
+      filter.schemaLanguages,
+      schemaLanguageLabel,
+    ),
+    ...(dateRange
+      ? [
+          {
+            key: "updated",
+            group: t("filter-chip-updated"),
+            value: dateRange,
+            changes: { [ResultFilterParams.UpdatedFrom]: null, [ResultFilterParams.UpdatedTo]: null },
+          },
+        ]
+      : []),
+    ...valueChips(
+      t("filter-chip-referenced-model"),
+      ResultFilterParams.ReferencedModels,
+      filter.referencedModels,
+      (name) => name,
+    ),
+    ...(filter.hideReferencedModelResults
+      ? [
+          {
+            key: "direct-hits",
+            group: t("filter-chip-hits"),
+            value: t("filter-chip-direct-hits-only"),
+            changes: { [ResultFilterParams.HideReferencedModelResults]: null },
+          },
+        ]
+      : []),
+  ];
+}
+
+/**
+ * The active filters above the results, one chip per selected value, each with a button that removes it, and a button
+ * that resets them all. Nothing shows without an active filter. The focus moves to the next chip when one goes, and
+ * `onCleared` takes it when none is left.
+ */
+export function FilterChips({ repositoryTree, onCleared }) {
+  const { t, i18n } = useTranslation("common");
+  const { filter, changeFilter, resetFilter } = useResultFilter();
+  const removeButtons = useRef(new Map());
+  const chips = chipsOf(filter, repositoryTree, t, i18n.language);
+
+  if (chips.length === 0) {
+    return null;
+  }
+
+  const remove = (index) => {
+    const neighbor = chips[index + 1] ?? chips[index - 1];
+    if (neighbor) {
+      removeButtons.current.get(neighbor.key)?.focus();
+    } else {
+      onCleared();
+    }
+    changeFilter(chips[index].changes);
+  };
+
+  const resetAll = () => {
+    onCleared();
+    resetFilter();
+  };
+
+  return (
+    <Box sx={rowLayout}>
+      <Box component="ul" aria-label={t("active-filters")} sx={listLayout}>
+        {chips.map((chip, index) => {
+          const group = t("filter-chip-group", { group: chip.group, ...verbatim });
+          return (
+            <Box component="li" key={chip.key} sx={itemLayout}>
+              <Chip
+                variant="filter"
+                label={
+                  <>
+                    <Typography component="span" sx={{ flex: "none", color: "text.secondary" }}>
+                      {group}
+                    </Typography>
+                    <Typography component="span" title={chip.value} sx={valueLayout}>
+                      {chip.value}
+                    </Typography>
+                    <IconButton
+                      ref={(button) => {
+                        removeButtons.current.set(chip.key, button);
+                        return () => removeButtons.current.delete(chip.key);
+                      }}
+                      aria-label={t("remove-filter", { filter: `${chip.group} ${chip.value}`, ...verbatim })}
+                      onClick={() => remove(index)}
+                    >
+                      <CloseRoundedIcon />
+                    </IconButton>
+                  </>
+                }
+              />
+            </Box>
+          );
+        })}
+      </Box>
+      <Button variant="text" onClick={resetAll}>
+        {t("reset-all")}
+      </Button>
+    </Box>
+  );
+}

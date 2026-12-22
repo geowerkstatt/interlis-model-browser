@@ -34,8 +34,22 @@ export const modelLinks = (page) => page.getByRole("link").and(page.locator('[hr
 export const resultCards = (page) =>
   page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2 }) });
 
-/** The button that shows the filter: the folded sidebar on wide windows, the drawer on narrow ones. */
-export const filterButton = (page) => page.getByRole("button", { name: "Filter", exact: true });
+/**
+ * The button that shows the filter: the folded sidebar on wide windows, the drawer on narrow ones. With active filters
+ * it names their number, as in "Filter (2)".
+ */
+export const filterButton = (page) => page.getByRole("button", { name: /^Filter( \(\d+\))?$/ });
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The checkbox of a filter option by its label. Its accessible name adds the number of models, as in
+ * "INTERLIS 2.4, 7 Modelle"; give `count` to match that number too.
+ */
+export const filterOption = (page, label, count) =>
+  page.getByRole("checkbox", {
+    name: new RegExp(`^${escapeRegExp(label)}, ${count ?? "\\d+"} Modelle?$`),
+  });
 
 /** The filter: the sidebar beside the results on wide windows, a drawer on narrow ones, both named by their title. */
 export const filterPanel = (page) =>

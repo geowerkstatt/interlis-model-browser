@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { md5Of, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import {
+  filterOption,
   filterPanel,
   modelLinks,
   openFilter,
@@ -221,18 +222,16 @@ test("keeps the status region on the page before the first search, so its first 
   // The same element, not a new one that would appear together with its text.
   expect(await region.evaluate((element) => element.isConnected)).toBe(true);
   await openFilter(page);
-  await page.getByRole("checkbox", { name: "INTERLIS 2.4" }).uncheck();
-  await expect(announcement(page)).toHaveText("5 Modelle gefunden");
+  await filterOption(page, "INTERLIS 2.4").check();
+  await expect(announcement(page)).toHaveText("7 Modelle gefunden");
 });
 
 test("says when the filters hide every model found", async ({ page }) => {
   await mockApi(page);
-  await page.goto("/?query=Wasser");
-  await openFilter(page);
+  // A selected schema language that none of the models has, as a new search keeps it.
+  await page.goto("/?query=Wasser&schemaLanguage=ili2_2");
 
-  await filterPanel(page).getByRole("checkbox", { name: "Alle" }).last().uncheck();
-
-  const hint = "Die gesetzten Filter blenden alle gefundenen Modelle aus.";
+  const hint = "Die Suche findet 12 Modelle, die aktiven Filter blenden alle aus.";
   await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
   await expect(page.getByText(hint, { exact: true })).toBeVisible();
   await expect(announcement(page)).toHaveText(`0 Modelle gefunden. ${hint}`);

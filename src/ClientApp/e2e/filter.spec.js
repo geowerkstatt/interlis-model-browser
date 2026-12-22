@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { searchResult } from "./fixtures/searchResult.js";
+import { model, repositoryNode, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
-import { modelLinks, openFilter, resultCount, searchFor } from "./support/ui.js";
+import { filterOption, filterPanel, modelLinks, openFilter, resultCount, searchFor } from "./support/ui.js";
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
@@ -11,6 +11,17 @@ test.beforeEach(async ({ page }) => {
 });
 
 const checkbox = (page, name) => page.getByRole("checkbox", { name, exact: true });
+const group = (page, title) => filterPanel(page).getByRole("region", { name: new RegExp(`^${title}`) });
+const removeChip = (page, name) => page.getByRole("button", { name: `Filter entfernen: ${name}`, exact: true });
+
+/** Expects the checkboxes of the filter group to have these accessible names, in this order. */
+async function expectOptions(page, title, names) {
+  const options = group(page, title).getByRole("checkbox");
+  await expect(options).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    await expect(options.nth(index)).toHaveAccessibleName(name);
+  }
+}
 
 /** Types a date into an MUI X date field. Its sections are spinbuttons named in the UI language. */
 async function enterDate(field, day, month, year) {
@@ -20,73 +31,216 @@ async function enterDate(field, day, month, year) {
   await field.getByRole("spinbutton", { name: "Jahr" }).fill(year);
 }
 
-test("offers the schema languages, issuers and repositories of the results, all selected", async ({ page }) => {
-  const options = [
-    "INTERLIS 1",
-    "INTERLIS 2.3",
-    "INTERLIS 2.4",
-    "-",
-    "https://www.interlis.ch/models",
-    "https://www.geo.admin.ch",
-    "https://geo.so.ch",
-    "models.interlis.ch",
-    "models.geo.admin.ch",
-    "geo.so.ch",
-  ];
-  for (const option of options) {
-    await expect(checkbox(page, option)).toBeChecked();
+test("offers the values of the results, none selected, each with its number of models", async ({ page }) => {
+  await expectOptions(page, "Modellablagen", ["Bund, 5 Modelle", "Solothurn, 4 Modelle", "INTERLIS, 3 Modelle"]);
+  // The most frequent issuers first.
+  await expectOptions(page, "Herausgeber", [
+    "https://www.geo.admin.ch, 5 Modelle",
+    "https://geo.so.ch, 4 Modelle",
+    "https://www.interlis.ch/models, 2 Modelle",
+    "-, 1 Modell",
+  ]);
+  await expectOptions(page, "Schemasprache", [
+    "INTERLIS 2.4, 7 Modelle",
+    "INTERLIS 2.3, 4 Modelle",
+    "INTERLIS 1, 1 Modell",
+  ]);
+  for (const option of await filterPanel(page).getByRole("checkbox").all()) {
+    await expect(option).not.toBeChecked();
   }
-  await expect(checkbox(page, "INTERLIS 2.2")).toHaveCount(0);
 });
 
-test("lists sibling repositories alphabetically by the host name it shows (#246)", async ({ page }) => {
-  // The ilisite names sort the other way round: "geo.admin.ch" before "so.ch".
-  const [geoAdmin] = searchResult.subsidiarySites;
-  const [solothurn] = geoAdmin.subsidiarySites;
-  const siblings = { ...searchResult, subsidiarySites: [{ ...geoAdmin, subsidiarySites: [] }, solothurn] };
-  await mockApi(page, { search: () => ({ json: siblings }) });
+test("lists the repositories by short name: Confederation, KGK-CGC, cantons alphabetically, then the others", async ({
+  page,
+}) => {
+  let nextId = 100;
+  const site = (uri, name, title) => {
+    const repository = { uri, name, title };
+    const id = nextId++;
+    return repositoryNode(repository, [
+      model(repository, { id, name: `Modell_${id}`, schemaLanguage: "ili2_4", issuer: null, published: "2024-01-01" }),
+    ]);
+  };
+  const result = {
+    ...searchResult,
+    subsidiarySites: [
+      ...searchResult.subsidiarySites,
+      site("https://models.lisag.ch/ur/", "models.lisag.ch/ur", "LISAG"),
+      site("https://models.geo.be.ch/", "models.geo.be.ch", "Kanton Bern"),
+      site("https://models.example.org/", "models.example.org", "Beispielablage"),
+      site("https://models.kgk-cgc.ch/", "models.kgk-cgc.ch", "KGK"),
+      site("https://models.geo.ag.ch/", "models.geo.ag.ch", "Kanton Aargau"),
+    ],
+  };
+  await mockApi(page, { search: () => ({ json: result }) });
   await page.goto("/?query=Wasser");
   await openFilter(page);
 
-  const repositories = page.getByRole("tree").getByRole("checkbox");
-  await expect(repositories).toHaveCount(3);
-  await expect(repositories.nth(0)).toHaveAccessibleName("models.interlis.ch");
-  await expect(repositories.nth(1)).toHaveAccessibleName("geo.so.ch");
-  await expect(repositories.nth(2)).toHaveAccessibleName("models.geo.admin.ch");
+  await expectOptions(page, "Modellablagen", [
+    "Bund, 5 Modelle",
+    "KGK-CGC, 1 Modell",
+    "Aargau, 1 Modell",
+    "Bern, 1 Modell",
+    "Solothurn, 4 Modelle",
+    "Uri, 1 Modell",
+    "Beispielablage, 1 Modell",
+    "INTERLIS, 3 Modelle",
+  ]);
+  // The address of a repository describes its checkbox.
+  await expect(filterOption(page, "Solothurn")).toHaveAccessibleDescription("geo.so.ch/models");
+  await expect(filterOption(page, "Uri")).toHaveAccessibleDescription("models.lisag.ch/ur");
 });
 
-test("applies a filter as soon as it changes and puts it into the URL", async ({ page }) => {
-  await checkbox(page, "INTERLIS 2.4").uncheck();
+test("sorts the schema languages by version, the newest first", async ({ page }) => {
+  await expectOptions(page, "Schemasprache", [
+    "INTERLIS 2.4, 7 Modelle",
+    "INTERLIS 2.3, 4 Modelle",
+    "INTERLIS 1, 1 Modell",
+  ]);
+});
 
-  await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
-  await expect(page).toHaveURL(/\/\?query=Wasser&excludedSchemaLanguages=ili2_4$/);
+test("applies a selection as soon as it changes and puts the selected values into the URL", async ({ page }) => {
+  await filterOption(page, "INTERLIS 2.4").check();
+
+  await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
+  await expect(page).toHaveURL(/\/\?query=Wasser&schemaLanguage=ili2_4$/);
   await expect(page.getByRole("button", { name: "Filter anwenden" })).toHaveCount(0);
 });
 
-test("applies the filters of a shared link", async ({ page }) => {
-  await page.goto(
-    "/?query=Wasser&excludedRepositories=geo.admin.ch&excludedIssuers=-&referencedModels=Units&updatedFrom=2020-01-01",
-  );
+test("combines the values of a group with or and the groups with and", async ({ page }) => {
+  await filterOption(page, "INTERLIS 2.3").check();
+  await filterOption(page, "INTERLIS 1").check();
+  await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
 
-  // Wasser is older and Abwasser_V2 has no issuer; neither the models of geo.admin.ch nor those without Units remain.
-  await expect(modelLinks(page)).toHaveText(["Wasser_Leitungen_V1", "SO_Naturgefahren_V1"]);
-  await expect(checkbox(page, "models.geo.admin.ch")).not.toBeChecked();
-  await expect(checkbox(page, "geo.so.ch")).toBeChecked();
-  await expect(checkbox(page, "-")).not.toBeChecked();
+  await filterOption(page, "Bund").check();
+
+  await expect(modelLinks(page)).toHaveText(["Gewaesserschutz_V1", "Fischerei_V1", "Grundwasser_V1_1"]);
+  await expect(page).toHaveURL(/\/\?query=Wasser&schemaLanguage=ili2_3&schemaLanguage=ili1&repository=geo\.admin\.ch$/);
 });
 
-test("starts a new search without the filters and on the first page", async ({ page }) => {
-  await checkbox(page, "INTERLIS 2.4").uncheck();
-  await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
+test("counts each option under the filters of the other groups and disables options without models", async ({
+  page,
+}) => {
+  await filterOption(page, "INTERLIS 1").check();
+
+  // The other schema languages stay selectable with the numbers they would add.
+  await expectOptions(page, "Schemasprache", [
+    "INTERLIS 2.4, 7 Modelle",
+    "INTERLIS 2.3, 4 Modelle",
+    "INTERLIS 1, 1 Modell",
+  ]);
+  await expect(filterOption(page, "INTERLIS 2.4")).toBeEnabled();
+  await expectOptions(page, "Modellablagen", ["Bund, 1 Modell", "Solothurn, 0 Modelle", "INTERLIS, 0 Modelle"]);
+  await expect(filterOption(page, "Bund")).toBeEnabled();
+  await expect(filterOption(page, "Solothurn")).toBeDisabled();
+  await expect(filterOption(page, "INTERLIS")).toBeDisabled();
+});
+
+test("applies the selections of a shared link", async ({ page }) => {
+  await page.goto(
+    "/?query=Wasser&repository=interlis.ch&repository=so.ch&referencedModels=Units&updatedFrom=2020-01-01",
+  );
+
+  // Wasser is older, Abwasser_V2 and SO_Wasserrechte_V1 reference no Units, and the Bund models are not selected.
+  await expect(modelLinks(page)).toHaveText(["Wasser_Leitungen_V1", "SO_Naturgefahren_V1"]);
+  await expect(checkbox(page, "INTERLIS, 1 Modell")).toBeChecked();
+  await expect(checkbox(page, "Solothurn, 1 Modell")).toBeChecked();
+  await expect(checkbox(page, "Bund, 0 Modelle")).not.toBeChecked();
+});
+
+test("ignores the excluded values of links from earlier versions", async ({ page }) => {
+  await page.goto("/?query=Wasser&excludedSchemaLanguages=ili2_4&excludedRepositories=geo.admin.ch&excludedIssuers=-");
+
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+  await expect(filterOption(page, "INTERLIS 2.4")).not.toBeChecked();
+  await expect(filterOption(page, "Bund")).not.toBeChecked();
+});
+
+test("keeps the selection in a new search", async ({ page }) => {
+  await filterOption(page, "Bund").check();
+  await filterOption(page, "Solothurn").check();
+  await expect(resultCount(page)).toHaveText("9 Modelle gefunden");
 
   await searchFor(page, "Wasser");
 
+  await expect(page).toHaveURL(/\/\?query=Wasser&repository=geo\.admin\.ch&repository=so\.ch$/);
+  await expect(resultCount(page)).toHaveText("9 Modelle gefunden");
+  await expect(filterOption(page, "Bund")).toBeChecked();
+});
+
+test("keeps a selected value that a new search lacks, with no models, until its chip removes it", async ({ page }) => {
+  const [geoAdmin] = searchResult.subsidiarySites;
+  const grundwasser = geoAdmin.models.filter((found) => found.name === "Grundwasser_V1_1");
+  const onlyGrundwasser = {
+    ...searchResult,
+    models: [],
+    subsidiarySites: [{ ...geoAdmin, models: grundwasser, subsidiarySites: [] }],
+  };
+  await mockApi(page, {
+    search: (params) => ({ json: params.get("query") === "Grundwasser" ? onlyGrundwasser : searchResult }),
+  });
+  await filterOption(page, "INTERLIS 2.4").check();
+  await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
+
+  await searchFor(page, "Grundwasser");
+
+  await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
+  await expect(
+    page.getByText("Die Suche findet 1 Modell, die aktiven Filter blenden es aus.", { exact: true }),
+  ).toBeVisible();
+  await expect(checkbox(page, "INTERLIS 2.4, 0 Modelle")).toBeChecked();
+  await expect(checkbox(page, "INTERLIS 2.4, 0 Modelle")).toBeEnabled();
+
+  await removeChip(page, "Schemasprache INTERLIS 2.4").click();
+
+  await expect(resultCount(page)).toHaveText("1 Modell gefunden");
+  await expect(checkbox(page, "INTERLIS 2.4, 0 Modelle")).toHaveCount(0);
+  await expect(resultCount(page)).toBeFocused();
+});
+
+test("resets every filter from the hint when the filters hide every model", async ({ page }) => {
+  await page.goto("/?query=Wasser&schemaLanguage=ili2_2");
+  await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
+
+  await page.getByRole("button", { name: "Alle Filter zurücksetzen" }).click();
+
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+  await expect(page).toHaveURL(/\/\?query=Wasser$/);
+  await expect(resultCount(page)).toBeFocused();
+});
+
+test("shows a chip for each active filter, removable one by one or all at once", async ({ page }) => {
+  await page.goto(
+    "/?query=Wasser&repository=so.ch&schemaLanguage=ili2_4&updatedFrom=2020-01-01&updatedTo=2026-12-31&hideReferencedModelResults=true",
+  );
+  const chips = page.getByRole("list", { name: "Aktive Filter" }).getByRole("listitem");
+  await expect(chips).toHaveCount(4);
+  await expect(removeChip(page, "Modellablage Solothurn")).toBeVisible();
+  await expect(removeChip(page, "Schemasprache INTERLIS 2.4")).toBeVisible();
+  await expect(removeChip(page, "Aktualisiert 01.01.2020 bis 31.12.2026")).toBeVisible();
+  await expect(removeChip(page, "Treffer nur direkte")).toBeVisible();
+  await expect(resultCount(page)).toHaveText("1 Modell gefunden");
+
+  await removeChip(page, "Modellablage Solothurn").click();
+
+  await expect(chips).toHaveCount(3);
+  await expect(removeChip(page, "Schemasprache INTERLIS 2.4")).toBeFocused();
+  await expect(resultCount(page)).toHaveText("3 Modelle gefunden");
+
+  await page
+    .getByRole("list", { name: "Aktive Filter" })
+    .locator("..")
+    .getByRole("button", { name: "Alle zurücksetzen" })
+    .click();
+
+  await expect(chips).toHaveCount(0);
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
   await expect(page).toHaveURL(/\/\?query=Wasser$/);
 });
 
 test("filters by schema language", async ({ page }) => {
-  await checkbox(page, "INTERLIS 2.4").uncheck();
+  await filterOption(page, "INTERLIS 2.3").check();
+  await filterOption(page, "INTERLIS 1").check();
 
   await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
   await expect(modelLinks(page)).toHaveText([
@@ -99,19 +253,22 @@ test("filters by schema language", async ({ page }) => {
 });
 
 test("filters by issuer, including models without one", async ({ page }) => {
-  await checkbox(page, "https://www.interlis.ch/models").uncheck();
-  await checkbox(page, "https://www.geo.admin.ch").uncheck();
-  await checkbox(page, "https://geo.so.ch").uncheck();
+  await filterOption(page, "-").check();
 
   await expect(resultCount(page)).toHaveText("1 Modell gefunden");
   await expect(modelLinks(page)).toHaveText(["Abwasser_V2"]);
 });
 
-test("filters by repository together with its sub-repositories", async ({ page }) => {
-  await checkbox(page, "models.geo.admin.ch").uncheck();
-  await expect(checkbox(page, "geo.so.ch")).not.toBeChecked();
+test("filters by repository without the repositories below it", async ({ page }) => {
+  await filterOption(page, "Bund").check();
 
-  await expect(modelLinks(page)).toHaveText(["Wasser", "Wasser_Leitungen_V1", "Abwasser_V2"]);
+  await expect(modelLinks(page)).toHaveText([
+    "Wasserbau_V2",
+    "Gewaesserschutz_V1",
+    "Fischerei_V1",
+    "Grundwasser_V1_1",
+    "Hydrologie_V1",
+  ]);
 });
 
 test("filters by referenced model", async ({ page }) => {
@@ -137,7 +294,8 @@ test("hides the results found through referenced models", async ({ page }) => {
 });
 
 test("hides the results found through referenced models together with another filter", async ({ page }) => {
-  await checkbox(page, "INTERLIS 1").uncheck();
+  await filterOption(page, "INTERLIS 2.4").check();
+  await filterOption(page, "INTERLIS 2.3").check();
   await page.getByLabel("Resultate, die sich auf referenzierte Modelle beziehen, ausblenden").check();
 
   // 12 models without Grundwasser_V1_1 (INTERLIS 1), Hydrologie_V1 and SO_Naturgefahren_V1 (dependsOnModel results).
@@ -156,19 +314,19 @@ test("hides the results found through referenced models together with another fi
 });
 
 test("brings back all results with reset", async ({ page }) => {
-  await checkbox(page, "INTERLIS 2.4").uncheck();
-  await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
+  await filterOption(page, "INTERLIS 2.4").check();
+  await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
 
-  await page.getByRole("button", { name: "Alle zurücksetzen", exact: true }).click();
+  await filterPanel(page).getByRole("button", { name: "Alle zurücksetzen", exact: true }).click();
 
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
 });
 
 test("keeps the applied filters after a reload (#304)", async ({ page }) => {
-  await checkbox(page, "INTERLIS 2.4").uncheck();
-  await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
+  await filterOption(page, "INTERLIS 2.4").check();
+  await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
 
   await page.reload();
 
-  await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
+  await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
 });

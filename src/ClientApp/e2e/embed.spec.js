@@ -31,6 +31,15 @@ test("sends the filters of an embedded link with every search and hides the filt
   await expect(page.getByRole("complementary", { name: "Filter", exact: true })).toHaveCount(0);
 });
 
+test("ignores the filter beside the results in an embedded link without the filter", async ({ page }) => {
+  await mockApi(page);
+
+  await page.goto("/?query=Wasser&hideFilter=true&schemaLanguage=ili2_4");
+
+  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+  await expect(page.getByRole("list", { name: "Aktive Filter" })).toHaveCount(0);
+});
+
 test("lists only the models of the repositories named in an embedded link", async ({ page }) => {
   // The backend filters by repository; the stub applies the same filter (mockApi.js).
   await mockApi(page);
