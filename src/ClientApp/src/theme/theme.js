@@ -108,7 +108,7 @@ const filterSidebar = { padding: `${px(space[4])} ${px(space[4])} ${px(space[2])
 // on phones the label above the value.
 const factsCard = { paddingBlock: space[1], rowPaddingBlock: 14, phoneRowPaddingBlock: space[3], labelWidth: 220 };
 // The model preview (Card variant="preview"): a header row as high as its copy button and 10 px round it, with its line
-// below, then the file in a scroller of its own. The scroller fits in the window together with the header row, the
+// below, then the file in a dark scroller of its own. The scroller fits in the window together with the header row, the
 // card's border and 24 px above and below, so the file scrolls without the page having to; it never gets shorter than
 // 240 px. The line numbers stand in a 52 px column 20 px before the code.
 const previewHeaderPaddingBlock = 10;
@@ -848,9 +848,9 @@ const themeOptions = {
               },
             },
             // The model preview: a CardHeader with the title, the file name as subheader and the copy button as action,
-            // and the file in a CardContent that scrolls in both directions and takes keyboard focus. In it, a <pre>
-            // holds the code, and the line numbers in the element marked data-line-numbers stay at the left edge while
-            // the code scrolls sideways.
+            // and the file in a dark CardContent that scrolls in both directions and takes keyboard focus. In it, a <pre>
+            // holds the code, with the tokens to color in spans marked data-token with their kind, and the line numbers
+            // in the element marked data-line-numbers stay at the left edge while the code scrolls sideways.
             {
               props: { variant: "preview" },
               style: {
@@ -881,9 +881,16 @@ const themeOptions = {
                   maxHeight: modelPreview.codeMaxHeight,
                   padding: 0,
                   overflow: "auto",
-                  backgroundColor: color.surface.canvas,
-                  // Inside the scroller, as the card cuts off what reaches past it.
-                  "&:focus-visible": { ...focusRing, outlineOffset: -focusRing.outlineWidth },
+                  backgroundColor: color.code.dark.background,
+                  // Dark scrollbars on the dark code.
+                  colorScheme: "dark",
+                  // Inside the scroller, as the card cuts off what reaches past it, and light, as navy would not show on
+                  // the dark code.
+                  "&:focus-visible": {
+                    ...focusRing,
+                    outlineColor: color.code.dark.text,
+                    outlineOffset: -focusRing.outlineWidth,
+                  },
                 },
                 "& [data-code]": {
                   display: "flex",
@@ -899,8 +906,8 @@ const themeOptions = {
                   // The gap belongs to the column, so the code scrolls under it.
                   width: modelPreview.lineNumbersWidth + modelPreview.lineNumbersGap,
                   paddingRight: modelPreview.lineNumbersGap,
-                  color: color.text.subtle,
-                  backgroundColor: color.surface.canvas,
+                  color: color.code.dark.lineNumber,
+                  backgroundColor: color.code.dark.background,
                   textAlign: "right",
                   whiteSpace: "pre",
                   userSelect: "none",
@@ -909,8 +916,13 @@ const themeOptions = {
                   ...text.code,
                   margin: 0,
                   paddingRight: modelPreview.lineNumbersGap,
-                  color: color.text.default,
+                  color: color.code.dark.text,
                   "& code": { font: "inherit" },
+                  "& [data-token=keyword]": { color: color.code.dark.keyword, fontWeight: 600 },
+                  "& [data-token=type]": { color: color.code.dark.type },
+                  "& [data-token=string]": { color: color.code.dark.string },
+                  "& [data-token=number]": { color: color.code.dark.number },
+                  "& [data-token=comment]": { color: color.code.dark.comment, fontStyle: "italic" },
                 },
               },
             },

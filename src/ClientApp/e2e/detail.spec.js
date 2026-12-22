@@ -186,6 +186,65 @@ test("numbers the lines of the model file", async ({ page }) => {
   await expect(preview(page).locator("[data-line-numbers]")).toHaveAttribute("aria-hidden", "true");
 });
 
+test("colors the INTERLIS syntax of the model file as the VS Code extension does", async ({ page }) => {
+  const content = [
+    "INTERLIS 2.4;",
+    "!! MODEL in a comment",
+    "MODEL Gebaeude (de)",
+    '  AT "https://example.ch/MODEL" VERSION "2024 \\"neu\\"" =',
+    "  CLASS Haus =",
+    "    Name : MANDATORY TEXT*50;",
+    "    Text : BOOLEAN;",
+    "    Stockwerke : 0 .. 99;",
+    "    MODELS : NUMERIC;",
+    "  END Haus;",
+    "  ASSOCIATION Besitz =",
+    "    Haus -- {0..*} Haus;",
+    "  END Besitz;",
+    "END Gebaeude.",
+    "/* not closed",
+  ].join("\n");
+  await mockApi(page, wasserWith({ fileContent: { content } }));
+
+  await page.goto(wasser);
+
+  const tokens = (kind) => preview(page).locator(`[data-token=${kind}]`);
+  // Keywords and data types count as whole words in capitals only; inside strings and comments nothing else counts.
+  await expect(tokens("keyword")).toHaveText([
+    "INTERLIS",
+    "MODEL",
+    "AT",
+    "VERSION",
+    "CLASS",
+    "MANDATORY",
+    "END",
+    "ASSOCIATION",
+    "END",
+    "END",
+  ]);
+  await expect(tokens("type")).toHaveText(["TEXT", "BOOLEAN", "NUMERIC"]);
+  await expect(tokens("string")).toHaveText(['"https://example.ch/MODEL"', '"2024 \\"neu\\""']);
+  await expect(tokens("number")).toHaveText(["2.4", "50", "0", "99", "0", "*"]);
+  await expect(tokens("comment")).toHaveText(["!! MODEL in a comment", "/* not closed"]);
+  // Each kind in a color of its own, none in the color of the uncolored code; keywords bold, comments italic.
+  const kinds = ["keyword", "type", "string", "number", "comment"];
+  const colors = await Promise.all(
+    kinds.map((kind) =>
+      tokens(kind)
+        .first()
+        .evaluate((token) => getComputedStyle(token).color),
+    ),
+  );
+  const codeColor = await preview(page)
+    .locator("code")
+    .evaluate((code) => getComputedStyle(code).color);
+  expect(new Set([...colors, codeColor]).size).toBe(kinds.length + 1);
+  await expect(tokens("keyword").first()).toHaveCSS("font-weight", "600");
+  await expect(tokens("comment").first()).toHaveCSS("font-style", "italic");
+  // The colors change nothing in the text that screen readers read and a selection copies.
+  await expect(preview(page).locator("pre")).toHaveJSProperty("textContent", content);
+});
+
 test("scrolls a long model file in its own scroller, which keyboard users reach with Tab", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await mockApi(page, wasserWith({ fileContent: { content: fileOfLines(200) } }));
