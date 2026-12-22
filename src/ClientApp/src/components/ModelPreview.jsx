@@ -2,13 +2,14 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, IconButton, Tooltip, Typography } from "@mui/material";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import { useTranslation } from "react-i18next";
+import { tokenizeInterlis } from "./interlisSyntax";
 
 // How long the confirmation of a copy stays visible.
 const COPY_MESSAGE_MS = 4000;
 
 /**
- * The content of a model file, `content`, with line numbers, below a header with the file name and a button that
- * copies the whole file. Says so when there is no content.
+ * The content of a model file, `content`, with line numbers and its INTERLIS syntax in color, below a header with the
+ * file name and a button that copies the whole file. Says so when there is no content.
  */
 export function ModelPreview({ fileName, content }) {
   const { t } = useTranslation("common");
@@ -46,10 +47,28 @@ function Code({ content, labelledBy }) {
           {lineNumbers}
         </div>
         <pre>
-          <code>{content}</code>
+          <InterlisCode source={content} />
         </pre>
       </div>
     </CardContent>
+  );
+}
+
+/** `source` with each token the theme colors in a span marked data-token with its kind. */
+function InterlisCode({ source }) {
+  const tokens = useMemo(() => tokenizeInterlis(source), [source]);
+  return (
+    <code>
+      {tokens.map((token, index) =>
+        token.kind ? (
+          <span key={index} data-token={token.kind}>
+            {token.text}
+          </span>
+        ) : (
+          token.text
+        ),
+      )}
+    </code>
   );
 }
 
