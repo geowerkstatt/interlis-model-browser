@@ -146,6 +146,7 @@ const themeOptions = {
       main: color.primary.default,
       contrastText: color.text.inverse,
       subtle: color.primary.subtle,
+      highlight: color.primary.highlight,
     },
     secondary: {
       main: color.text.muted,
@@ -612,11 +613,13 @@ const themeOptions = {
                   borderRadius: radius.sm,
                   "&.Mui-focused": { backgroundColor: color.primary.subtle },
                 },
-                // The part of a suggested name that matches the typed text.
+                // The part of a suggested name that matches the typed text. Navy alone is too close to the text color
+                // to stand out, so a box sets it apart.
                 "& mark": {
                   fontWeight: 600,
                   color: color.primary.default,
-                  backgroundColor: "transparent",
+                  backgroundColor: color.primary.highlight,
+                  borderRadius: radius.xs,
                 },
               },
             },
