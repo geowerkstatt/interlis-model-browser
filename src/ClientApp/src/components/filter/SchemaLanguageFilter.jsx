@@ -35,7 +35,7 @@ export function SchemaLanguageFilter({ models, selected, counts, open, onToggle,
       open={open}
       onToggle={onToggle}
     >
-      <FilterOptions id="filter-schemaLanguages" options={options} selected={selected} onChange={onChange} />
+      <FilterOptions options={options} selected={selected} onChange={onChange} />
     </FilterSection>
   );
 }

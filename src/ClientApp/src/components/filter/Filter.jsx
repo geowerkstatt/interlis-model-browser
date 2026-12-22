@@ -1,8 +1,10 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { Box, Button, FormControlLabel, FormGroup, IconButton, Switch, Tooltip, Typography } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
+import { SearchParams } from "../SearchParams";
 import { readPreference, storePreference } from "../storedPreference";
 import { IssuerFilter } from "./IssuerFilter";
 import { ReferencedModelFilter } from "./ReferencedModelFilter";
@@ -10,6 +12,7 @@ import { RepositoryFilter } from "./RepositoryFilter";
 import { activeFilterCountOf, countOptions, ResultFilterParams, selectionCountsOf } from "./ResultFilter";
 import { SchemaLanguageFilter } from "./SchemaLanguageFilter";
 import { UpdatedFilter } from "./UpdatedFilter";
+import { useKeptFocus } from "./useKeptFocus";
 import { useResultFilter } from "./useResultFilter";
 
 // Which groups a reader closed, kept by the browser: the referenced models start closed, every other group open.
@@ -69,6 +72,9 @@ const switchLayout = { py: 3, borderTop: 1, borderColor: "border.default" };
 export function Filter({ variant, titleId, titleRef, models, repositoryTree, resultCount, onFold, onClose }) {
   const { t } = useTranslation("common");
   const { filter, changeFilter, resetFilter } = useResultFilter();
+  // A new search starts the lists over: short, and without a text in their search fields.
+  const [searchParams] = useSearchParams();
+  const searchTerm = searchParams.get(SearchParams.Query);
   const isFiltered = activeFilterCountOf(filter) > 0;
   // A change of the filter first shows the ticked box and the results; the counts, which change for many options at
   // once, follow in a render of their own that a further click can interrupt.
@@ -78,6 +84,8 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
   const [collapsedGroups, setCollapsedGroups] = useState(() => initiallyCollapsedGroups(filter));
   // Resetting also drops a date the user is still typing, which lives in the date group until it is complete.
   const [resetCount, setResetCount] = useState(0);
+  const groups = useRef(null);
+  const keepFocus = useKeptFocus(groups);
   const inDrawer = variant === "drawer";
 
   // The reset buttons go away or turn disabled without a filter, so the title takes the focus.
@@ -95,7 +103,7 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
   };
 
   const groupProps = (group) => ({ open: !collapsedGroups[group], onToggle: () => toggleGroup(group) });
-  const changeParam = (param) => (values) => changeFilter({ [param]: values });
+  const changeParam = (param) => (values) => keepFocus(() => changeFilter({ [param]: values }));
 
   return (
     <>
@@ -122,7 +130,7 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
           </Tooltip>
         )}
       </Box>
-      <Box sx={inDrawer ? drawerBodyLayout : undefined}>
+      <Box ref={groups} sx={inDrawer ? drawerBodyLayout : undefined}>
         {hasReferencedModelResults && (
           <FormGroup sx={switchLayout}>
             <FormControlLabel
@@ -139,6 +147,7 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
           </FormGroup>
         )}
         <RepositoryFilter
+          key={`repositories ${searchTerm}`}
           {...groupProps("repositories")}
           models={models}
           repositoryTree={repositoryTree}
@@ -147,6 +156,7 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
           onChange={changeParam(ResultFilterParams.Repositories)}
         />
         <IssuerFilter
+          key={`issuers ${searchTerm}`}
           {...groupProps("issuers")}
           models={models}
           selected={filter.issuers}
@@ -168,9 +178,11 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
           onChange={changeFilter}
         />
         <ReferencedModelFilter
+          key={`referencedModels ${searchTerm}`}
           {...groupProps("referencedModels")}
           models={models}
           selected={filter.referencedModels}
+          counts={counts.referencedModels}
           onChange={changeParam(ResultFilterParams.ReferencedModels)}
         />
       </Box>

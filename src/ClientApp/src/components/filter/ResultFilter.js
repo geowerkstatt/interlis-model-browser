@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import { increase } from "./counts";
 import { issuerSelectionOf } from "./issuers";
 
 /**
@@ -76,12 +77,16 @@ export const activeFilterCountOf = (filter) =>
   Object.values(selectionCountsOf(filter)).reduce((sum, count) => sum + count, 0) +
   (filter.hideReferencedModelResults ? 1 : 0);
 
+/** The names of the models that a model references, each once. */
+export const referencedModelsOf = (model) => [...new Set(model.dependsOnModel)].filter(Boolean);
+
 /** The values a model has in each group whose options show how many models they let through. */
 const countedValuesOf = {
   repositories: (model) => [model.repositoryName],
   // An issuer counts for its domain and for its office; a model without one has no office.
   issuers: ({ issuerParts: { domain, office } }) => (office ? [domain, office] : [domain]),
   schemaLanguages: (model) => [model.schemaLanguage],
+  referencedModels: referencedModelsOf,
 };
 
 const isAnySelected = (selected, values) => selected.length === 0 || values.some((value) => selected.includes(value));
@@ -94,7 +99,7 @@ const groupTests = {
   repositories: (model, filter) => isAnySelected(filter.repositories, countedValuesOf.repositories(model)),
   issuers: (model, filter) => isAnySelected(filter.issuers, countedValuesOf.issuers(model)),
   schemaLanguages: (model, filter) => isAnySelected(filter.schemaLanguages, countedValuesOf.schemaLanguages(model)),
-  referencedModels: (model, filter) => isAnySelected(filter.referencedModels, model.dependsOnModel),
+  referencedModels: (model, filter) => isAnySelected(filter.referencedModels, countedValuesOf.referencedModels(model)),
   updated: (model, filter) => isUpdatedBetween(model, filter.updatedFrom, filter.updatedTo),
   directHits: (model, filter) => !(filter.hideReferencedModelResults && model.isDependOnModelResult),
 };
@@ -105,9 +110,9 @@ const failedGroupsOf = (model, filter) => Object.keys(groupTests).filter((group)
 export const filterModels = (models, filter) => models.filter((model) => failedGroupsOf(model, filter).length === 0);
 
 /**
- * The number of models per value in the groups repositories, issuers and schemaLanguages, each a Map. A value counts
- * the models that pass the filters of the other groups, so it tells what selecting the value adds, and the values of
- * one group stay selectable side by side.
+ * The number of models per value in each group with options, a Map per group. A value counts the models that pass the
+ * filters of the other groups, so it tells what selecting the value adds, and the values of one group stay selectable
+ * side by side.
  */
 export function countOptions(models, filter) {
   const counts = Object.fromEntries(Object.keys(countedValuesOf).map((group) => [group, new Map()]));
@@ -115,9 +120,7 @@ export function countOptions(models, filter) {
     const failedGroups = failedGroupsOf(model, filter);
     Object.entries(countedValuesOf)
       .filter(([group]) => failedGroups.every((failedGroup) => failedGroup === group))
-      .forEach(([group, valuesOf]) =>
-        valuesOf(model).forEach((value) => counts[group].set(value, (counts[group].get(value) ?? 0) + 1)),
-      );
+      .forEach(([group, valuesOf]) => valuesOf(model).forEach((value) => increase(counts[group], value)));
   });
   return counts;
 }

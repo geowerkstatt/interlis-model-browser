@@ -67,7 +67,7 @@ export async function openFilter(page) {
 }
 
 /** The group of the filter with this title; its name may add the number of selected values. */
-const filterGroup = (page, title) => filterPanel(page).getByRole("region", { name: new RegExp(`^${title}`) });
+export const filterGroup = (page, title) => filterPanel(page).getByRole("region", { name: new RegExp(`^${title}`) });
 
 /** Expects the checkboxes of the filter group to have these accessible names, in this order. */
 export async function expectOptions(page, title, names) {

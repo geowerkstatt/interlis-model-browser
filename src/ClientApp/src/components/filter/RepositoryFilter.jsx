@@ -4,6 +4,9 @@ import { FilterOptions } from "./FilterOptions";
 import { FilterSection } from "./FilterSection";
 import { byRepositoryOrder, describeRepository, repositoriesByName } from "./repositories";
 
+const shortListLength = 8;
+const searchTexts = { label: "find-repository", noHits: "no-repository-found" };
+
 /**
  * The group of the filter for the repositories: a flat list of their short names with their addresses, in the order
  * Confederation, KGK-CGC, cantons alphabetically, then the other repositories (repositories.js). It offers the
@@ -31,7 +34,13 @@ export function RepositoryFilter({ models, repositoryTree, selected, counts, ope
       open={open}
       onToggle={onToggle}
     >
-      <FilterOptions id="filter-repositories" options={options} selected={selected} onChange={onChange} />
+      <FilterOptions
+        options={options}
+        selected={selected}
+        limit={shortListLength}
+        searchTexts={searchTexts}
+        onChange={onChange}
+      />
     </FilterSection>
   );
 }

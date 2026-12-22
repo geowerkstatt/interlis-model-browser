@@ -1,3 +1,6 @@
+import { byCount, increase } from "./counts";
+import { isHit } from "./options";
+
 /**
  * How the filter groups the issuers. The models state them as addresses, the same office in many spellings, so the
  * filter offers two levels, both derived from the address so that a new issuer finds its place without a change here:
@@ -88,12 +91,6 @@ export const toggleOffice = (selected, office, isChecked) => {
   return others.some((value) => domainOf(value) === domain) ? others : [...others, domain];
 };
 
-const increase = (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1);
-
-/** The keys of a Map of counts, the highest count first and equal ones alphabetically. */
-const byCount = (counts) =>
-  [...counts].sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b)).map(([key]) => key);
-
 /** The spellings that differ in more than upper and lower case, each as it occurs most, the most frequent first. */
 function distinctSpellings(counts) {
   const spellings = new Map();
@@ -153,24 +150,51 @@ export function issuerLabel(value, domains, t) {
 }
 
 /**
- * The domains with their offices in the order to show: the most frequent in the result first, models without an issuer
- * last. A selected value that the result lacks is part of it. `isWhole` and `isPartial` tell how much of a domain is
- * selected. `shownOffices` are its offices once it is selected; a whole domain with a single office shows none.
+ * The domains as options of the filter (options.js) in the order to show: the most frequent in the result first, models
+ * without an issuer last. A selected value that the result lacks is part of them. `counts` maps the values to their
+ * numbers of models. `offices` are the domain's offices, options too, and `showsOffices` tells whether they show below
+ * it, as they do once it is selected; a whole domain with a single office does not show it.
  */
-export function issuerTreeOf(domains, selected) {
+export function issuerOptionsOf(domains, selected, counts, t) {
   const values = [...new Set([...domains.keys(), ...selected.map(domainOf)])];
-  const countOf = (domain) => domains.get(domain)?.count ?? 0;
+  const frequencyOf = (domain) => domains.get(domain)?.count ?? 0;
   const isNone = (domain) => (domain === NO_ISSUER ? 1 : 0);
+  const optionOf = (value) => ({ value, count: counts.get(value) ?? 0, isSelected: selected.includes(value) });
   return values
-    .sort((a, b) => isNone(a) - isNone(b) || countOf(b) - countOf(a) || a.localeCompare(b))
+    .sort((a, b) => isNone(a) - isNone(b) || frequencyOf(b) - frequencyOf(a) || a.localeCompare(b))
     .map((domain) => {
-      const offices = officesOf(domain, domains, selected);
-      const isWhole = selected.includes(domain);
-      const isPartial = offices.some((office) => selected.includes(office));
-      const showsOffices = isPartial || (isWhole && offices.length > 1);
-      return { domain, isWhole, isPartial, shownOffices: showsOffices ? offices : [] };
+      const offices = officesOf(domain, domains, selected).map((office) => {
+        const { label, addresses } = describeOffice(office, domains);
+        return { ...optionOf(office), label, detail: addresses.join("\n") };
+      });
+      const option = optionOf(domain);
+      const isPartial = offices.some((office) => office.isSelected);
+      const showsOffices = isPartial || (option.isSelected && offices.length > 1);
+      return { ...option, label: domainLabel(domain, t), isPartial, offices, showsOffices };
     });
 }
+
+/**
+ * The options of issuerOptionsOf that the term finds. A domain found by its own name shows as before the search. Any
+ * other domain shows with those of its offices that the term finds, also when it is not selected; its only office does
+ * not show below it, so the domain then tells the office's address.
+ */
+export const searchIssuers = (options, term) =>
+  options.flatMap((option) => {
+    if (isHit(option, term)) {
+      return [option];
+    }
+    const offices = option.offices.filter((office) => isHit(office, term));
+    if (offices.length === 0) {
+      return [];
+    }
+    const isOnlyOffice = option.offices.length === 1 && !option.showsOffices;
+    return [
+      isOnlyOffice
+        ? { ...option, detail: offices[0].detail || offices[0].label }
+        : { ...option, offices, showsOffices: true },
+    ];
+  });
 
 function officesOf(domain, domains, selected) {
   const offices = domains.get(domain)?.offices ?? new Map();
