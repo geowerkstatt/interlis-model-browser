@@ -276,3 +276,55 @@ for (const width of [375, 320]) {
     expect(await overflow()).toBe(0);
   });
 }
+
+for (const width of [900, 1024, 1199, 1200, 1300]) {
+  test(`keeps the facts of a card readable in a ${width} px wide window, with the filter open and folded`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockApi(page, { search: () => ({ json: resultWithDetails() }) });
+    await page.goto("/?query=Wasser");
+    const facts = card(page, "Wasser").getByRole("term").locator("..");
+    await expect(facts).toHaveCount(4);
+    const expectReadableFacts = async () => {
+      const boxes = await facts.evaluateAll((elements) =>
+        elements.map((element) => ({
+          label: element.querySelector("dt").textContent,
+          width: element.clientWidth,
+          overflow: element.scrollWidth - element.clientWidth,
+        })),
+      );
+      for (const { label, width: factWidth, overflow } of boxes) {
+        expect(factWidth, `width of ${label}`).toBeGreaterThanOrEqual(120);
+        expect(overflow, `overflow of ${label}`).toBe(0);
+      }
+    };
+
+    await expect(filterPanel(page)).toBeVisible();
+    await expectReadableFacts();
+
+    await filterPanel(page).getByRole("button", { name: "Filter ausblenden" }).click();
+    await expect(filterPanel(page)).toHaveCount(0);
+    await expectReadableFacts();
+  });
+}
+
+test("shows the facts of a card in one row where the card is wide enough", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await mockApi(page);
+  await page.goto("/?query=Wasser");
+  const rowCount = () =>
+    card(page, "Wasser")
+      .getByRole("term")
+      .evaluateAll((terms) => new Set(terms.map((term) => term.getBoundingClientRect().top)).size);
+
+  await expect(filterPanel(page)).toBeVisible();
+  await expect.poll(rowCount).toBe(2);
+
+  await filterPanel(page).getByRole("button", { name: "Filter ausblenden" }).click();
+  await expect.poll(rowCount).toBe(1);
+
+  await page.setViewportSize({ width: 1300, height: 900 });
+  await openFilter(page);
+  await expect.poll(rowCount).toBe(1);
+});

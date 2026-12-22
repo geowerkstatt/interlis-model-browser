@@ -92,12 +92,14 @@ const stickySearch = {
 };
 
 // The result card (Card variant="result"): its padding, 16 px all round on phones, the gap between header, facts and
-// footer, and the widths of the four fact columns once they sit in one row.
+// footer, and the widths of the four fact columns once they sit in one row, which takes 770 px inside the padding: that
+// leaves the first column, the model repository, 138 px, enough for models.geo.admin.ch on one line.
 const resultCard = {
   padding: `${px(space[5])} ${px(space[6])} ${px(space[4])}`,
   phonePadding: space[4],
   gap: space[4],
   factColumns: "minmax(0, 1fr) 120px 300px 140px",
+  factRowMinWidth: 770,
   factGap: space[6],
   footerGap: space[3],
 };
@@ -755,13 +757,15 @@ const themeOptions = {
                 position: "relative",
                 display: "flex",
                 flexDirection: "column",
+                containerType: "inline-size",
                 gap: resultCard.gap,
                 padding: resultCard.phonePadding,
                 [theme.breakpoints.up("sm")]: { padding: resultCard.padding },
                 "& .MuiCardHeader-root": { padding: 0, alignItems: "flex-start", gap: space[3] },
                 "& .MuiCardHeader-content": { minWidth: 0 },
                 "& .MuiCardHeader-action": { margin: 0 },
-                // The facts stack on phones, take two columns on tablets and one row from md on.
+                // The facts stack on phones, take two columns in wider windows and one row where the card itself has the
+                // room: the filter sidebar beside it can leave it narrow in a wide window.
                 "& .MuiCardContent-root, & .MuiCardContent-root:last-child": {
                   display: "grid",
                   gridTemplateColumns: "minmax(0, 1fr)",
@@ -769,7 +773,9 @@ const themeOptions = {
                   margin: 0,
                   padding: 0,
                   [theme.breakpoints.up("sm")]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
-                  [theme.breakpoints.up("md")]: { gridTemplateColumns: resultCard.factColumns },
+                  [theme.containerQueries.up(resultCard.factRowMinWidth)]: {
+                    gridTemplateColumns: resultCard.factColumns,
+                  },
                   "& dt": { ...text.labelS, marginBottom: 2, color: color.text.subtle },
                   // A long value, such as an issuer's address, wraps anywhere instead of being cut off: the link cover
                   // leaves no way to show a hidden rest on hover.
