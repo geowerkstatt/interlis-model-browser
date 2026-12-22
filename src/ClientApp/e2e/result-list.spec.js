@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { md5Of, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import {
-  filterButton,
   filterPanel,
   modelLinks,
   openFilter,
@@ -238,37 +237,6 @@ test("says when the filters hide every model found", async ({ page }) => {
   await expect(page.getByText(hint, { exact: true })).toBeVisible();
   await expect(announcement(page)).toHaveText(`0 Modelle gefunden. ${hint}`);
   await expect(resultCards(page)).toHaveCount(0);
-});
-
-test("opens and closes the filter panel with the Filter button", async ({ page }) => {
-  await mockApi(page);
-  await page.goto("/?query=Wasser");
-  await expect(filterButton(page)).toHaveAttribute("aria-expanded", "false");
-  await expect(filterPanel(page)).toHaveCount(0);
-
-  await filterButton(page).click();
-
-  await expect(filterButton(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(filterPanel(page)).toBeVisible();
-  await expect(filterButton(page)).toHaveAttribute("aria-controls", (await filterPanel(page).getAttribute("id")) ?? "");
-
-  await filterButton(page).click();
-
-  await expect(filterButton(page)).toHaveAttribute("aria-expanded", "false");
-  await expect(filterPanel(page)).toHaveCount(0);
-});
-
-test("closes the filter panel with its close button and gives the focus back to the Filter button", async ({
-  page,
-}) => {
-  await mockApi(page);
-  await page.goto("/?query=Wasser");
-  await openFilter(page);
-
-  await filterPanel(page).getByRole("button", { name: "Schliessen" }).click();
-
-  await expect(filterPanel(page)).toHaveCount(0);
-  await expect(filterButton(page)).toBeFocused();
 });
 
 test("switches between list and table with the segmented control", async ({ page }) => {

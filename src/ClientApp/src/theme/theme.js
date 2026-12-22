@@ -22,7 +22,7 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  * - ToggleButtonGroup is the segmented control of the result views. An outlined button with aria-expanded="true" shows
  *   the panel it opens as open.
  * - <Card variant="result"> is a result card: CardHeader, CardContent as a <dl> of facts and CardActions in a footer.
- *   The link in it marked data-card-link opens the whole card. <Card variant="panel"> is a panel with a CardHeader.
+ *   The link in it marked data-card-link opens the whole card. <Card variant="filter"> is the filter sidebar.
  * - On the detail page, <Card variant="facts" component="dl"> lists a model's facts in rows, and <Card variant="preview">
  *   shows its file below a CardHeader, in a CardContent that scrolls.
  * - DataGrid is the result table, with a text button in its Toolbar that opens the column chooser, the grid's own
@@ -101,8 +101,9 @@ const resultCard = {
   factGap: space[6],
   footerGap: space[3],
 };
-// The filter panel (Card variant="panel").
-const panel = { padding: space[6], gap: space[6], phonePadding: space[4] };
+// The filter sidebar (Card variant="filter"): its groups run to 16 px from its edges, a little less at the bottom, where
+// the last group already ends with its own space.
+const filterSidebar = { padding: `${px(space[4])} ${px(space[4])} ${px(space[2])}` };
 // The facts of a model on its detail page (Card variant="facts"): each fact a row with its label in a column of its own,
 // on phones the label above the value.
 const factsCard = { paddingBlock: space[1], rowPaddingBlock: 14, phoneRowPaddingBlock: space[3], labelWidth: 220 };
@@ -793,19 +794,10 @@ const themeOptions = {
                 "& a:not([data-card-link]), & button": { position: "relative", zIndex: 1 },
               },
             },
-            // A panel of controls below a CardHeader with its title and close button.
+            // The filter beside the results: its title row and its groups, which open and close.
             {
-              props: { variant: "panel" },
-              style: {
-                display: "flex",
-                flexDirection: "column",
-                gap: panel.gap,
-                padding: panel.phonePadding,
-                borderRadius: radius.lg,
-                [theme.breakpoints.up("sm")]: { padding: panel.padding },
-                "& .MuiCardHeader-root": { padding: 0 },
-                "& .MuiCardHeader-action": { margin: 0, alignSelf: "center" },
-              },
+              props: { variant: "filter" },
+              style: { padding: filterSidebar.padding, borderRadius: radius.lg },
             },
             // The facts of a model as a <dl>: rows of a <dt> and a <dd> in a <div>, separated by lines. A value of
             // several parts, such as chips, lines them up 8 px apart and wraps them.
