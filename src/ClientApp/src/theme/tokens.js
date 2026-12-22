@@ -19,6 +19,9 @@ export const color = {
   primary: {
     default: "#004489",
     subtle: "#E8EEF5",
+    // Behind matched text, such as the typed part of a search suggestion. Navy on it is 6.7:1, and it still shows on
+    // primary.subtle, the background of a focused suggestion.
+    highlight: "#C9DAEE",
   },
   text: {
     default: "#0F2238",

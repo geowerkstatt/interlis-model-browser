@@ -160,7 +160,10 @@ test("marks the typed text in the suggested names", async ({ page }) => {
 
   await searchInput(page).pressSequentially("BAU");
 
-  await expect(page.getByRole("option", { name: "Wasserbau_V2" }).locator("mark")).toHaveText("bau");
+  const match = page.getByRole("option", { name: "Wasserbau_V2" }).locator("mark");
+  await expect(match).toHaveText("bau");
+  // The navy of the match is too close to the text color to stand out on its own, so a light blue box sets it apart.
+  await expect(match).toHaveCSS("background-color", "rgb(201, 218, 238)");
 });
 
 test("shows all ten suggested names without a scrollbar", async ({ page }) => {
