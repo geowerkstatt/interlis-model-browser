@@ -1,15 +1,13 @@
 /**
- * The models of the repository tree, each with its repository as `repositoryLabel` ("title · host"; only the host when
- * the repository has no title).
+ * The models of the repository tree, each with the name of its repository as `repositoryName`, which the filter selects
+ * by, and the repository as `repositoryLabel` ("title · host"; only the host when the repository has no title).
  */
 export const getAllModels = (repositoryNode) => {
   const repositoryLabel = [repositoryNode.title, new URL(repositoryNode.uri).hostname].filter(Boolean).join(" · ");
 
   return [
-    ...(repositoryNode.models?.map((m) => {
-      m.repositoryLabel = repositoryLabel;
-      return m;
-    }) ?? []),
+    ...(repositoryNode.models?.map((model) => ({ ...model, repositoryName: repositoryNode.name, repositoryLabel })) ??
+      []),
     ...repositoryNode.subsidiarySites.flatMap((r) => getAllModels(r)),
   ];
 };

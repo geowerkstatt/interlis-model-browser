@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { wasserFileContent } from "./fixtures/modelDetails.js";
 import { md5Of, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
-import { modelLinks, openFilter, resultCount } from "./support/ui.js";
+import { filterOption, modelLinks, openFilter, resultCount } from "./support/ui.js";
 
 const wasser = `/detail/${md5Of(1)}/Wasser`;
 const wasserLeitungen = `/detail/${md5Of(2)}/Wasser_Leitungen_V1`;
@@ -92,14 +92,14 @@ test("goes back to the search with the filters it had applied", async ({ page })
   await mockApi(page);
   await page.goto("/?query=Wasser");
   await openFilter(page);
-  await page.getByRole("checkbox", { name: "INTERLIS 2.4" }).uncheck();
-  await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
-  await page.getByRole("link", { name: "Wasser_Leitungen_V1", exact: true }).click();
+  await filterOption(page, "INTERLIS 2.4").check();
+  await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
+  await page.getByRole("link", { name: "Abwasser_V2", exact: true }).click();
 
   await page.getByRole("button", { name: "Zurück zur Suche", exact: true }).click();
 
-  await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
-  await expect(page.getByRole("checkbox", { name: "INTERLIS 2.4" })).not.toBeChecked();
+  await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
+  await expect(filterOption(page, "INTERLIS 2.4")).toBeChecked();
 });
 
 test("goes back to the search on the page of the list it showed", async ({ page }) => {

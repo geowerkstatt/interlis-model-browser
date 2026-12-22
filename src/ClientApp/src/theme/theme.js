@@ -18,7 +18,8 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  *   color="inverse" disableUnderline> is the language pill on the app bar.
  * - <Autocomplete size="large"> is the search field with its suggestions; its buttons go into the input's end
  *   adornment.
- * - Chips: filled for model tags, outlined for clickable model names, color="primary" for the schema language.
+ * - Chips: filled for model tags, outlined for clickable model names, color="primary" for the schema language,
+ *   variant="filter" for an active filter above the results, with its remove button in the label.
  * - ToggleButtonGroup is the segmented control of the result views. An outlined button with aria-expanded="true" shows
  *   the panel it opens as open.
  * - <Card variant="result"> is a result card: CardHeader, CardContent as a <dl> of facts and CardActions in a footer.
@@ -102,6 +103,8 @@ const resultCard = {
 // The filter sidebar (Card variant="filter"): its groups run to 16 px from its edges, a little less at the bottom, where
 // the last group already ends with its own space.
 const filterSidebar = { padding: `${px(space[4])} ${px(space[4])} ${px(space[2])}` };
+// The chip of an active filter (Chip variant="filter"): its round remove button and the icon in it.
+const filterChip = { removeButton: 24, removeIcon: 14 };
 // The result table (DataGrid): the height of its pagination and its column chooser, 340 px wide with its border, which
 // opens 6 px below its button. Its list is tall enough for all 13 columns and the grid's 4 px scroll shadows above and
 // below them.
@@ -401,6 +404,18 @@ const themeOptions = {
                 borderRadius: radius.sm,
               },
             },
+            // An active filter above the results: its group, its value and a button that removes it, in the label.
+            {
+              props: { variant: "filter" },
+              style: {
+                ...text.bodyS,
+                height: 32,
+                maxWidth: "100%",
+                color: color.primary.default,
+                backgroundColor: color.primary.subtle,
+                borderRadius: radius.full,
+              },
+            },
             // Clickable model names, such as the example searches and referenced models.
             {
               props: { variant: "outlined" },
@@ -424,6 +439,26 @@ const themeOptions = {
             { props: { variant: "filled" }, style: { padding: `2px ${px(space[2])}` } },
             { props: { variant: "filled", color: "primary" }, style: { padding: `3px ${px(space[2])}` } },
             { props: { variant: "outlined" }, style: { padding: `0 ${px(space[3])}` } },
+            {
+              props: { variant: "filter" },
+              // The value cuts itself off when too long, so the label leaves room for the remove button's focus ring.
+              style: {
+                display: "flex",
+                alignItems: "center",
+                gap: space[1],
+                minWidth: 0,
+                overflow: "visible",
+                padding: `0 ${px(space[1])} 0 ${px(space[3])}`,
+                "& .MuiIconButton-root": {
+                  flex: "none",
+                  padding: (filterChip.removeButton - filterChip.removeIcon) / 2,
+                  color: color.primary.default,
+                  borderRadius: radius.full,
+                  "&:hover": { backgroundColor: color.border.default },
+                  "& .MuiSvgIcon-root": { fontSize: filterChip.removeIcon },
+                },
+              },
+            },
           ],
         },
       },
@@ -934,15 +969,6 @@ const themeOptions = {
     MuiAccordionDetails: {
       styleOverrides: {
         root: { padding: `${px(space[2])} ${px(space[4])} ${px(space[4])}` },
-      },
-    },
-    MuiTreeItem: {
-      styleOverrides: {
-        content: {
-          gap: space[2],
-          padding: `${px(space[1])} ${px(space[2])}`,
-          paddingLeft: `calc(${px(space[2])} + var(--TreeView-itemChildrenIndentation) * var(--TreeView-itemDepth))`,
-        },
       },
     },
     MuiPickersArrowSwitcher: {
