@@ -12,13 +12,14 @@ import {
   searchInput,
 } from "./support/ui.js";
 
-// Exact name match first, then direct matches before dependsOnModel matches, each newest first.
+// Exact name match first, then names that start with the query, then direct matches before dependsOnModel matches,
+// each newest first.
 const firstPage = [
   "Wasser",
   "Wasserbau_V2",
+  "Wasser_Leitungen_V1",
   "SO_Wasserrechte_V1",
   "Abwasser_V2",
-  "Wasser_Leitungen_V1",
   "Gewaesserschutz_V1",
   "Fischerei_V1",
   "SO_Gewaesser_V1",
@@ -48,7 +49,7 @@ test("searches with the search button", async ({ page }) => {
   expect(requests.search.at(-1).get("query")).toBe("Wasser");
 });
 
-test("lists the exact match first, then direct matches before dependsOnModel matches, newest first", async ({
+test("lists the exact match, then names starting with the query, then direct before dependsOnModel matches", async ({
   page,
 }) => {
   await mockApi(page);

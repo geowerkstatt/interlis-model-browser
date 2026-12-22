@@ -303,9 +303,9 @@ test("hides the results found through referenced models together with another fi
   await expect(modelLinks(page)).toHaveText([
     "Wasser",
     "Wasserbau_V2",
+    "Wasser_Leitungen_V1",
     "SO_Wasserrechte_V1",
     "Abwasser_V2",
-    "Wasser_Leitungen_V1",
     "Gewaesserschutz_V1",
     "Fischerei_V1",
     "SO_Gewaesser_V1",
