@@ -23,6 +23,8 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  *   the panel it opens as open.
  * - <Card variant="result"> is a result card: CardHeader, CardContent as a <dl> of facts and CardActions in a footer.
  *   The link in it marked data-card-link opens the whole card. <Card variant="panel"> is a panel with a CardHeader.
+ * - On the detail page, <Card variant="facts" component="dl"> lists a model's facts in rows, and <Card variant="preview">
+ *   shows its file below a CardHeader, in a CardContent that scrolls.
  * - DataGrid is the result table, with a text button in its Toolbar that opens the column chooser, the grid's own
  *   panel. TablePagination is the table's pagination.
  */
@@ -101,6 +103,23 @@ const resultCard = {
 };
 // The filter panel (Card variant="panel").
 const panel = { padding: space[6], gap: space[6], phonePadding: space[4] };
+// The facts of a model on its detail page (Card variant="facts"): each fact a row with its label in a column of its own,
+// on phones the label above the value.
+const factsCard = { paddingBlock: space[1], rowPaddingBlock: 14, phoneRowPaddingBlock: space[3], labelWidth: 220 };
+// The model preview (Card variant="preview"): a header row as high as its copy button and 10 px round it, with its line
+// below, then the file in a scroller of its own. The scroller fits in the window together with the header row, the
+// card's border and 24 px above and below, so the file scrolls without the page having to; it never gets shorter than
+// 240 px. The line numbers stand in a 52 px column 20 px before the code.
+const previewHeaderPaddingBlock = 10;
+const previewHeaderHeight = iconButton.default.size + 2 * previewHeaderPaddingBlock + 1;
+const modelPreview = {
+  headerPadding: `${px(previewHeaderPaddingBlock)} ${px(space[3])} ${px(previewHeaderPaddingBlock)} ${px(space[5])}`,
+  headerHeight: previewHeaderHeight,
+  codeMaxHeight: `max(240px, calc(100dvh - ${px(previewHeaderHeight + 2 + 2 * space[6])}))`,
+  codePaddingBlock: space[4],
+  lineNumbersWidth: 52,
+  lineNumbersGap: space[5],
+};
 // The result table (DataGrid): the height of its pagination and its column chooser, 340 px wide with its border, which
 // opens 6 px below its button. Its list is tall enough for all 13 columns and the grid's 4 px scroll shadows above and
 // below them.
@@ -786,6 +805,121 @@ const themeOptions = {
                 [theme.breakpoints.up("sm")]: { padding: panel.padding },
                 "& .MuiCardHeader-root": { padding: 0 },
                 "& .MuiCardHeader-action": { margin: 0, alignSelf: "center" },
+              },
+            },
+            // The facts of a model as a <dl>: rows of a <dt> and a <dd> in a <div>, separated by lines. A value of
+            // several parts, such as chips, lines them up 8 px apart and wraps them.
+            {
+              props: { variant: "facts" },
+              style: {
+                margin: 0,
+                padding: `${px(factsCard.paddingBlock)} ${px(space[4])}`,
+                borderRadius: radius.lg,
+                [theme.breakpoints.up("sm")]: { paddingInline: space[6] },
+                "& > div": {
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: space[1],
+                  padding: `${px(factsCard.phoneRowPaddingBlock)} 0`,
+                  borderBottom: `1px solid ${color.border.default}`,
+                  "&:last-of-type": { borderBottom: 0 },
+                  [theme.breakpoints.up("sm")]: {
+                    flexDirection: "row",
+                    alignItems: "baseline",
+                    gap: 0,
+                    paddingBlock: factsCard.rowPaddingBlock,
+                  },
+                },
+                "& dt": {
+                  ...text.bodyS,
+                  color: color.text.muted,
+                  [theme.breakpoints.up("sm")]: {
+                    flex: "none",
+                    boxSizing: "border-box",
+                    width: factsCard.labelWidth,
+                    paddingRight: space[4],
+                  },
+                },
+                // A long value, such as an address or a file path, wraps anywhere instead of widening the page.
+                "& dd": {
+                  ...text.bodyS,
+                  flex: "1 1 auto",
+                  minWidth: 0,
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  gap: space[2],
+                  margin: 0,
+                  color: color.text.default,
+                  overflowWrap: "anywhere",
+                },
+              },
+            },
+            // The model preview: a CardHeader with the title, the file name as subheader and the copy button as action,
+            // and the file in a CardContent that scrolls in both directions and takes keyboard focus. In it, a <pre>
+            // holds the code, and the line numbers in the element marked data-line-numbers stay at the left edge while
+            // the code scrolls sideways.
+            {
+              props: { variant: "preview" },
+              style: {
+                borderRadius: radius.lg,
+                // As high without the copy button, when there is nothing to copy.
+                "& .MuiCardHeader-root": {
+                  minHeight: modelPreview.headerHeight,
+                  gap: space[3],
+                  padding: modelPreview.headerPadding,
+                  borderBottom: `1px solid ${color.border.default}`,
+                },
+                "& .MuiCardHeader-content": {
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "baseline",
+                  columnGap: space[3],
+                  minWidth: 0,
+                },
+                "& .MuiCardHeader-subheader": { minWidth: 0, color: color.text.muted, overflowWrap: "anywhere" },
+                "& .MuiCardHeader-action": {
+                  display: "flex",
+                  alignItems: "center",
+                  alignSelf: "center",
+                  gap: space[2],
+                  margin: 0,
+                },
+                "& .MuiCardContent-root, & .MuiCardContent-root:last-child": {
+                  maxHeight: modelPreview.codeMaxHeight,
+                  padding: 0,
+                  overflow: "auto",
+                  backgroundColor: color.surface.canvas,
+                  // Inside the scroller, as the card cuts off what reaches past it.
+                  "&:focus-visible": { ...focusRing, outlineOffset: -focusRing.outlineWidth },
+                },
+                "& [data-code]": {
+                  display: "flex",
+                  width: "max-content",
+                  minWidth: "100%",
+                  paddingBlock: modelPreview.codePaddingBlock,
+                },
+                "& [data-line-numbers]": {
+                  ...text.code,
+                  position: "sticky",
+                  left: 0,
+                  flex: "none",
+                  // The gap belongs to the column, so the code scrolls under it.
+                  width: modelPreview.lineNumbersWidth + modelPreview.lineNumbersGap,
+                  paddingRight: modelPreview.lineNumbersGap,
+                  color: color.text.subtle,
+                  backgroundColor: color.surface.canvas,
+                  textAlign: "right",
+                  whiteSpace: "pre",
+                  userSelect: "none",
+                },
+                "& pre": {
+                  ...text.code,
+                  margin: 0,
+                  paddingRight: modelPreview.lineNumbersGap,
+                  color: color.text.default,
+                  "& code": { font: "inherit" },
+                },
               },
             },
           ],
