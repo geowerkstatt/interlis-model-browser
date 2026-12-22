@@ -600,6 +600,9 @@ const themeOptions = {
             {
               props: { size: "large" },
               style: {
+                // The search suggests at most 10 names, so the list shows them all without scrolling. Where the window is
+                // too short for them, the page scrolls to the rest.
+                maxHeight: "none",
                 padding: searchField.listPadding,
                 "& .MuiAutocomplete-option": {
                   ...text.monoM,
