@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Box, Button, FormControlLabel, FormGroup, IconButton, Switch, Tooltip, Typography } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
@@ -70,7 +70,10 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
   const { t } = useTranslation("common");
   const { filter, changeFilter, resetFilter } = useResultFilter();
   const isFiltered = activeFilterCountOf(filter) > 0;
-  const counts = useMemo(() => countOptions(models, filter), [models, filter]);
+  // A change of the filter first shows the ticked box and the results; the counts, which change for many options at
+  // once, follow in a render of their own that a further click can interrupt.
+  const countedFilter = useDeferredValue(filter);
+  const counts = useMemo(() => countOptions(models, countedFilter), [models, countedFilter]);
   const hasReferencedModelResults = useMemo(() => models.some((model) => model.isDependOnModelResult), [models]);
   const [collapsedGroups, setCollapsedGroups] = useState(() => initiallyCollapsedGroups(filter));
   // Resetting also drops a date the user is still typing, which lives in the date group until it is complete.

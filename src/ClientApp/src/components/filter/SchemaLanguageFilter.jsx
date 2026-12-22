@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { byNewestSchemaLanguage, schemaLanguageLabel } from "../SchemaLanguages";
 import { FilterOptions } from "./FilterOptions";
@@ -11,12 +12,17 @@ import { FilterSection } from "./FilterSection";
  */
 export function SchemaLanguageFilter({ models, selected, counts, open, onToggle, onChange }) {
   const { t } = useTranslation("common");
-  const schemaLanguages = new Set([...models.map((model) => model.schemaLanguage).filter(Boolean), ...selected]);
-  const options = [...schemaLanguages].sort(byNewestSchemaLanguage).map((schemaLanguage) => ({
-    value: schemaLanguage,
-    label: schemaLanguageLabel(schemaLanguage),
-    count: counts.get(schemaLanguage) ?? 0,
-  }));
+  const options = useMemo(
+    () =>
+      [...new Set([...models.map((model) => model.schemaLanguage).filter(Boolean), ...selected])]
+        .sort(byNewestSchemaLanguage)
+        .map((schemaLanguage) => ({
+          value: schemaLanguage,
+          label: schemaLanguageLabel(schemaLanguage),
+          count: counts.get(schemaLanguage) ?? 0,
+        })),
+    [models, selected, counts],
+  );
 
   if (options.length === 0) {
     return null;

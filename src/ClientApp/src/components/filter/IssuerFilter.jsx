@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { FilterOptions } from "./FilterOptions";
 import { FilterSection } from "./FilterSection";
@@ -20,14 +21,17 @@ function frequenciesOf(models) {
  */
 export function IssuerFilter({ models, selected, counts, open, onToggle, onChange }) {
   const { t } = useTranslation("common");
-  const frequencies = frequenciesOf(models);
-  const issuers = new Set([...frequencies.keys(), ...selected]);
-  const options = [...issuers]
-    .sort(
-      (a, b) =>
-        (frequencies.get(b) ?? 0) - (frequencies.get(a) ?? 0) || withoutPrefix(a).localeCompare(withoutPrefix(b)),
-    )
-    .map((issuer) => ({ value: issuer, label: issuer, count: counts.get(issuer) ?? 0 }));
+  const frequencies = useMemo(() => frequenciesOf(models), [models]);
+  const options = useMemo(
+    () =>
+      [...new Set([...frequencies.keys(), ...selected])]
+        .sort(
+          (a, b) =>
+            (frequencies.get(b) ?? 0) - (frequencies.get(a) ?? 0) || withoutPrefix(a).localeCompare(withoutPrefix(b)),
+        )
+        .map((issuer) => ({ value: issuer, label: issuer, count: counts.get(issuer) ?? 0 })),
+    [frequencies, selected, counts],
+  );
 
   if (options.length === 0) {
     return null;

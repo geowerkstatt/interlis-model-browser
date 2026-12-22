@@ -47,6 +47,18 @@ export const readResultFilter = (searchParams) => ({
   hideReferencedModelResults: searchParams.get(ResultFilterParams.HideReferencedModelResults) === "true",
 });
 
+/**
+ * The filter parameters of the URL alone, as a query string: it stays the same while other parameters, such as the
+ * page or the view, change.
+ */
+export function resultFilterQueryOf(searchParams) {
+  const query = new URLSearchParams();
+  Object.values(ResultFilterParams).forEach((key) =>
+    searchParams.getAll(key).forEach((value) => query.append(key, value)),
+  );
+  return query.toString();
+}
+
 /** The changes for SearchParams.withChanges that remove every filter beside the results. */
 export const noResultFilter = Object.fromEntries(Object.values(ResultFilterParams).map((key) => [key, null]));
 
