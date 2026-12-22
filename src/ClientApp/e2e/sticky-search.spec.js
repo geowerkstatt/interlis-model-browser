@@ -195,7 +195,7 @@ test("shows another page of the list from its heading, below the band, with the 
 
 test("shows another page of the table from the results heading, with the focus on it", async ({ page }) => {
   await mockApi(page, { search: () => ({ json: manyModels() }) });
-  await page.goto("/?query=Wasser&view=table&pageSize=25");
+  await page.goto("/?query=Wasser&view=table");
   await expect(resultCount(page)).toHaveText("40 Modelle gefunden");
   await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "41");
 

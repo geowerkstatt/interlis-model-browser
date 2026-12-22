@@ -19,8 +19,9 @@ export const SearchParams = {
 
 export const TABLE_VIEW = "table";
 export const LIST_PAGE_SIZE = 10;
-export const TABLE_PAGE_SIZES = [25, 50, 100];
-const DEFAULT_TABLE_PAGE_SIZE = 100;
+export const TABLE_PAGE_SIZES = [10, 25, 50, 100];
+// Few enough rows that the table's sideways scrollbar, below its last row, stays within reach.
+const DEFAULT_TABLE_PAGE_SIZE = 10;
 
 // A new search keeps the fixed filters of an embedded link and how the results are shown, and starts on page one
 // without the filters of the panel, whose options come from the previous result.
