@@ -10,6 +10,8 @@ namespace ModelRepoBrowser.Controllers;
 [Route("[controller]")]
 public class SearchController : ControllerBase
 {
+    private const int MaxSuggestions = 10;
+
     private readonly ILogger<SearchController> logger;
     private readonly RepoBrowserContext context;
 
@@ -135,9 +137,12 @@ public class SearchController : ControllerBase
     /// <param name="schemaLanguages" example='["ili1","ili2_2","ili2_3" "ili2_4"]'>The schemaLanguages to filter the found models by.</param>
     /// <param name="dependsOnModels" example='["CHAdminCodes_V1", "GeometryCHLV95_V1"]'>The dependsOnModels list to filter the found models by.</param>
     /// <param name="cancellationToken">Cancels the search when the client disconnects.</param>
-    /// <returns>A sequence of <see cref="Model.Name"/> related to <paramref name="query"/>.</returns>
+    /// <returns>
+    /// At most 10 distinct <see cref="Model.Name"/>s of the models matching the <paramref name="query"/>: names that start
+    /// with the <paramref name="query"/> first, then the others in alphabetical order, both ignoring upper and lower case.
+    /// </returns>
     [HttpGet("suggest")]
-    [SwaggerResponse(StatusCodes.Status200OK, "The names of all INTERLIS models matching the search.", typeof(IEnumerable<string>), ContentTypes = new[] { "application/json" })]
+    [SwaggerResponse(StatusCodes.Status200OK, "At most 10 distinct names of INTERLIS models matching the search: names that start with the query first, then the others in alphabetical order, both ignoring upper and lower case.", typeof(IEnumerable<string>), ContentTypes = new[] { "application/json" })]
     [SwaggerResponse(StatusCodes.Status204NoContent, "No INTERLIS model matching the search query exists. Nothing returned.", ContentTypes = new[] { "application/json" })]
     [SwaggerResponse(StatusCodes.Status400BadRequest, "The server cannot process the request due to invalid or malformed request.", typeof(ProblemDetails), ContentTypes = new[] { "application/json" })]
     public async Task<IEnumerable<string>> GetSearchSuggestions([FromQuery] string? query, [FromQuery] string[]? repositoryNames = null, [FromQuery] string[]? issuers = null, [FromQuery] string[]? schemaLanguages = null, [FromQuery] string[]? dependsOnModels = null, CancellationToken cancellationToken = default)
@@ -166,6 +171,10 @@ public class SearchController : ControllerBase
             .Values
             .SelectMany(r => r.Models)
             .Select(m => m.Name)
+            .Distinct(StringComparer.Ordinal)
+            .OrderByDescending(name => name.StartsWith(trimmedQuery, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .Take(MaxSuggestions)
             .ToList();
     }
 
