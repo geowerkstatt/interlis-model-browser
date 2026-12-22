@@ -1,19 +1,15 @@
 import { Link as RouterLink } from "react-router";
-import { Box, Card, CardActions, CardContent, CardHeader, Chip, Link, Stack, Tooltip, Typography } from "@mui/material";
+import { Card, CardActions, CardContent, CardHeader, Chip, Link, Stack, Tooltip, Typography } from "@mui/material";
 import HubRoundedIcon from "@mui/icons-material/HubRounded";
-import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import { useTranslation } from "react-i18next";
+import { FileLink } from "./FileLink";
 import { SchemaLanguages } from "./SchemaLanguages";
 import { formatDate, noValue } from "./Utils";
 
 const titleRowLayout = { alignItems: "center", flexWrap: "wrap", columnGap: 3, rowGap: 1 };
 // The 22 px badge centered on the 24 px first line of the name.
 const badgeLayout = { mt: "1px" };
-// A long path wraps anywhere, next to the icon on its first line.
-const fileLayout = { display: "flex", alignItems: "flex-start", gap: 2, flex: "1 1 auto", minWidth: 0 };
-const fileIconLayout = { fontSize: 16, color: "text.subtle", flexShrink: 0 };
-const filePathLayout = { minWidth: 0, overflowWrap: "anywhere" };
 // Above the card's link cover, so it takes hover and focus, which show its tooltip.
 const markLayout = (theme) => ({
   position: "relative",
@@ -75,7 +71,7 @@ export function ResultCard({ model, detailLocation }) {
         ))}
       </CardContent>
       <CardActions>
-        <ModelFile model={model} />
+        <FileLink path={model.file} uri={model.uri} />
         {model.furtherInformation && (
           <Link
             href={model.furtherInformation}
@@ -104,26 +100,5 @@ function FoundViaReferencedModel() {
     <Tooltip title={t("search-term-was-found-in-depends-on-model")}>
       <HubRoundedIcon role="img" aria-hidden={false} tabIndex={0} sx={markLayout} />
     </Tooltip>
-  );
-}
-
-/** The path of the model's file, a link to the file when the repository gives its address. */
-function ModelFile({ model }) {
-  const content = (
-    <>
-      <InsertDriveFileOutlinedIcon sx={fileIconLayout} />
-      <Box component="span" sx={filePathLayout}>
-        {model.file}
-      </Box>
-    </>
-  );
-  return model.uri ? (
-    <Link href={model.uri} target="_blank" rel="noreferrer" variant="monoS" underline="hover" sx={fileLayout}>
-      {content}
-    </Link>
-  ) : (
-    <Typography variant="monoS" sx={{ ...fileLayout, color: "text.secondary" }}>
-      {content}
-    </Typography>
   );
 }

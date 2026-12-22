@@ -1,23 +1,33 @@
-import { useNavigate, useParams, useSearchParams } from "react-router";
-import { Box, Button, CircularProgress, Chip, Stack, TextField, Typography } from "@mui/material";
-import CloudQueueIcon from "@mui/icons-material/CloudQueue";
-import SellIcon from "@mui/icons-material/Sell";
-import EditIcon from "@mui/icons-material/Edit";
-import InfoIcon from "@mui/icons-material/Info";
-import MailIcon from "@mui/icons-material/Mail";
-import RestoreIcon from "@mui/icons-material/Restore";
-import FlagIcon from "@mui/icons-material/Flag";
-import HubIcon from "@mui/icons-material/Hub";
-import InsertDriveFileIcon from "@mui/icons-material/InsertDriveFile";
-import ArrowBackIosIcon from "@mui/icons-material/ArrowBackIos";
-import AutoStoriesIcon from "@mui/icons-material/AutoStories";
-import TitleIcon from "@mui/icons-material/Title";
-import { SchemaLanguages } from "./SchemaLanguages";
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router";
+import { Box, Button, Card, Chip, CircularProgress, Typography } from "@mui/material";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import MailOutlineRoundedIcon from "@mui/icons-material/MailOutlineRounded";
+import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import { useTranslation } from "react-i18next";
 import { useLoadSearchResults, useModel } from "../queries";
-import { fontFamily } from "../theme/tokens";
+import { FileLink } from "./FileLink";
 import { readFilters } from "./FilterValues";
+import { ModelPreview } from "./ModelPreview";
+import { SchemaLanguages } from "./SchemaLanguages";
 import { SearchParams, startSearch } from "./SearchParams";
+import { formatDate, hostnameOf, noValue } from "./Utils";
+
+const pageLayout = { display: "flex", flexDirection: "column", gap: 6, pt: 6, pb: 16 };
+const backLinkLayout = { alignSelf: "flex-start" };
+// The spinner as far below the back link as the results page shows it below the search field.
+const loadingLayout = { mt: 14, display: "flex", justifyContent: "center" };
+// The name with its marks, and the links, which move below the name when both do not fit beside each other.
+const headerLayout = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  justifyContent: "space-between",
+  columnGap: 2,
+  rowGap: 4,
+};
+const titleLayout = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 3, minWidth: 0 };
+const linksLayout = { display: "flex", flexWrap: "wrap", gap: 2 };
+const catalogueFilesLayout = { flex: "1 1 auto", minWidth: 0, display: "grid", gap: 1, m: 0, p: 0, listStyle: "none" };
 
 /**
  * The detail page of a model. Its query string is the search it was opened from (the result list puts it there), so
@@ -25,168 +35,166 @@ import { SearchParams, startSearch } from "./SearchParams";
  */
 export function Detail() {
   const { t } = useTranslation("common");
-
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { md5, name } = useParams();
   const { data: model, isLoading } = useModel(md5, name);
-  const loadSearchResults = useLoadSearchResults();
   const comesFromSearch = searchParams.has(SearchParams.Query);
 
-  const toSearch = () => navigate({ pathname: "/", search: `?${searchParams}` });
-
-  const linkToModelOrSearch = async (modelname) => {
-    // Without a match, and when the search fails, the page stays as it is.
-    const results = await loadSearchResults(modelname, readFilters(searchParams)).catch(() => null);
-    if (results?.repositoryTree) {
-      const matchingModels = results.models.filter((m) => m.name === modelname);
-      // Link to model if only one matches the referenced model name.
-      if (matchingModels.length === 1) {
-        navigate({
-          pathname: "/detail/" + matchingModels[0].mD5 + "/" + matchingModels[0].name,
-          search: `?${searchParams}`,
-        });
-      } else {
-        navigate({ pathname: "/", search: `?${startSearch(searchParams, modelname)}` });
-      }
-    }
-  };
-
   return (
-    <Box sx={{ mt: 20 }}>
-      <Button variant="outlined" onClick={toSearch} startIcon={<ArrowBackIosIcon />}>
+    <Box sx={pageLayout}>
+      <Button
+        component={RouterLink}
+        to={{ pathname: "/", search: `?${searchParams}` }}
+        startIcon={<ArrowBackRoundedIcon />}
+        sx={backLinkLayout}
+      >
         {comesFromSearch ? t("back-to-search") : t("to-search")}
       </Button>
       {isLoading && (
-        <Box sx={{ mt: 20 }}>
-          <CircularProgress />
+        <Box sx={loadingLayout}>
+          <CircularProgress aria-label={t("loading-model")} />
         </Box>
       )}
-      {!model && !isLoading && (
-        <Typography variant="h6" sx={{ mt: 10 }}>
-          {t("invalid-model-url")}
-        </Typography>
+      {!isLoading && !model && (
+        <div>
+          <Typography component="h1" variant="h4">
+            {t("invalid-model-url")}
+          </Typography>
+          <Typography variant="body2" sx={{ mt: 2, color: "text.secondary" }}>
+            {t("invalid-model-url-hint")}
+          </Typography>
+        </div>
       )}
       {model && (
         <>
-          <Stack direction="row" sx={{ alignItems: "flex-end", flexWrap: "wrap", color: "text.secondary" }}>
-            <Typography variant="h4" sx={{ mt: 10 }}>
-              {model?.name}
-            </Typography>
-            <Box>{model.tags && model.tags.map((tag) => <Chip key={tag} sx={{ margin: 2 }} label={tag} />)}</Box>
-          </Stack>
-          <Stack direction="column" sx={{ alignItems: "flex-start", color: "text.secondary" }}>
-            {!!model.title && (
-              <Box sx={{ ml: 2, mt: 2 }}>
-                <TitleIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                {t("title")}: {model.title}
-              </Box>
-            )}
-            <Box sx={{ ml: 2, mt: 2 }}>
-              <SellIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-              {t("schema-language")}: {SchemaLanguages[model.schemaLanguage]}
-            </Box>
-            <Box sx={{ ml: 2, mt: 2 }}>
-              <CloudQueueIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-              {t("model-repository")}: {model.modelRepository.title + " [" + model.modelRepository.name + "]"}
-            </Box>
-            <Box sx={{ ml: 2, mt: 2 }}>
-              <FlagIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-              {t("latest-version")}: {model.version}
-            </Box>
-            <Box sx={{ ml: 2, mt: 2 }}>
-              <EditIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-              {t("issuer")}: {model.issuer}
-            </Box>
-            {model.publishingDate && (
-              <Box sx={{ ml: 2, mt: 2 }}>
-                <RestoreIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                {t("last-updated")}: {new Date(model.publishingDate).toLocaleDateString()}
-              </Box>
-            )}
-            <Box sx={{ ml: 2, mt: 2 }}>
-              <InsertDriveFileIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-              {t("file")}:{" "}
-              {model.uri ? (
-                <a href={model.uri} target="_blank" rel="noreferrer">
-                  {model.file}
-                </a>
-              ) : (
-                model.file
-              )}
-            </Box>
-            {model.dependsOnModel?.length > 0 && (
-              <Box sx={{ ml: 2, mt: 2 }}>
-                <HubIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                {t("referenced-models")}:
-                {model.dependsOnModel &&
-                  model.dependsOnModel.map((m) => (
-                    <Chip
-                      onClick={() => linkToModelOrSearch(m)}
-                      sx={{ marginLeft: 2, marginBottom: 2 }}
-                      key={m}
-                      label={m}
-                      variant="outlined"
-                    />
-                  ))}
-              </Box>
-            )}
-            {model.catalogueFiles?.length > 0 && (
-              <Box sx={{ ml: 2, mt: 2 }}>
-                <AutoStoriesIcon sx={{ mb: -1, mr: 1 }} />
-                {t("catalogue-files")}:{" "}
-                {model.catalogueFiles &&
-                  model.catalogueFiles
-                    .sort(
-                      (a, b) =>
-                        (a.match(/\//g) || []).length - (b.match(/\//g) || []).length ||
-                        a.localeCompare(b, undefined, { sensitivity: "base" }),
-                    )
-                    .map((f) => (
-                      <Box key={f} sx={{ ml: 8 }}>
-                        <Typography variant="body" sx={{ mr: 2, fontSize: 14 }}>
-                          <a href={f} target="_blank" rel="noreferrer">
-                            {f}
-                          </a>
-                        </Typography>
-                      </Box>
-                    ))}
-              </Box>
-            )}
-            {model.technicalContact && (
-              <Box sx={{ ml: 2, mt: 2 }}>
-                <MailIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                <a href={model.technicalContact} target="_blank" rel="noreferrer">
-                  {t("technical-contact")}
-                </a>
-              </Box>
-            )}
-            {model.furtherInformation && (
-              <Box sx={{ ml: 2, mt: 2 }}>
-                <InfoIcon sx={{ marginBottom: -1, marginRight: 1 }} />
-                <a href={model.furtherInformation} target="_blank" rel="noreferrer">
-                  {t("more-information")}
-                </a>
-              </Box>
-            )}
-            <TextField
-              sx={{ bgcolor: "action.hover", marginTop: 10, marginBottom: 10 }}
-              variant="outlined"
-              multiline
-              rows={12}
-              fullWidth
-              label={t("model-preview")}
-              slotProps={{
-                htmlInput: { style: { fontSize: 12, fontFamily: fontFamily.mono } },
-                inputLabel: { style: { fontSize: 22 } },
-                input: { readOnly: true, style: { fontSize: 22 } },
-              }}
-              value={model.fileContent?.content ?? t("no-model-preview")}
-              focused={false}
-            />
-          </Stack>
+          <ModelHeader model={model} />
+          <ModelFacts model={model} />
+          <ModelPreview fileName={model.file?.split("/").at(-1)} content={model.fileContent?.content} />
         </>
       )}
+    </Box>
+  );
+}
+
+/**
+ * The model name as the page heading, with its tags and schema language, and the links to the model's technical contact
+ * and further information that it states.
+ */
+function ModelHeader({ model }) {
+  const { t } = useTranslation("common");
+  const tags = model.tags?.filter((tag) => tag.length > 0) ?? [];
+  const links = [
+    { href: model.technicalContact, Icon: MailOutlineRoundedIcon, label: t("technical-contact") },
+    { href: model.furtherInformation, Icon: OpenInNewRoundedIcon, label: t("more-information") },
+  ].filter((link) => link.href);
+
+  return (
+    <Box sx={headerLayout}>
+      <Box sx={titleLayout}>
+        <Typography component="h1" variant="monoXL" sx={{ overflowWrap: "anywhere" }}>
+          {model.name}
+        </Typography>
+        {tags.map((tag) => (
+          <Chip key={tag} label={tag} />
+        ))}
+        <Chip color="primary" label={SchemaLanguages[model.schemaLanguage]} />
+      </Box>
+      {links.length > 0 && (
+        <Box sx={linksLayout}>
+          {links.map(({ href, Icon, label }) => (
+            <Button key={label} variant="outlined" href={href} target="_blank" rel="noreferrer" startIcon={<Icon />}>
+              {label}
+            </Button>
+          ))}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+/** The facts of a model as a list of terms and values; a fact the model does not state shows as noValue. */
+function ModelFacts({ model }) {
+  const { t, i18n } = useTranslation("common");
+  const facts = [
+    [t("title"), model.title],
+    [t("model-repository"), model.modelRepository && <Repository repository={model.modelRepository} />],
+    [t("latest-version"), model.version],
+    [t("issuer"), model.issuer],
+    [t("last-updated"), model.publishingDate && formatDate(model.publishingDate, i18n.language)],
+    [t("file"), model.file && <FileLink path={model.file} uri={model.uri} />],
+    [t("referenced-models"), model.dependsOnModel?.length > 0 && <ReferencedModels names={model.dependsOnModel} />],
+    [t("catalogue-files"), model.catalogueFiles?.length > 0 && <CatalogueFiles uris={model.catalogueFiles} />],
+  ];
+
+  return (
+    <Card component="dl" variant="facts">
+      {facts.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value || noValue}</dd>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+/** A model repository by its title and host, as the result list names it; by its host alone when it has no title. */
+function Repository({ repository }) {
+  return (
+    <>
+      {repository.title && <span>{repository.title}</span>}
+      <Typography variant="monoS" sx={{ color: "text.secondary" }}>
+        {hostnameOf(repository.uri)}
+      </Typography>
+    </>
+  );
+}
+
+/**
+ * The models a model references, as chips. A chip opens the model of that name when the search with the page's filters
+ * finds exactly one, and searches for the name otherwise.
+ */
+function ReferencedModels({ names }) {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const loadSearchResults = useLoadSearchResults();
+
+  const openModelOrSearch = async (modelName) => {
+    // Without a match, and when the search fails, the page stays as it is.
+    const results = await loadSearchResults(modelName, readFilters(searchParams)).catch(() => null);
+    if (!results?.repositoryTree) {
+      return;
+    }
+    const matchingModels = results.models.filter((m) => m.name === modelName);
+    if (matchingModels.length === 1) {
+      navigate({
+        pathname: "/detail/" + matchingModels[0].mD5 + "/" + matchingModels[0].name,
+        search: `?${searchParams}`,
+      });
+    } else {
+      navigate({ pathname: "/", search: `?${startSearch(searchParams, modelName)}` });
+    }
+  };
+
+  return names.map((modelName) => (
+    <Chip key={modelName} variant="outlined" label={modelName} onClick={() => openModelOrSearch(modelName)} />
+  ));
+}
+
+/** The catalogue files of a model, by folder depth and then alphabetically, each a link to the file. */
+function CatalogueFiles({ uris }) {
+  const sortedUris = [...uris].sort(
+    (a, b) =>
+      (a.match(/\//g) || []).length - (b.match(/\//g) || []).length ||
+      a.localeCompare(b, undefined, { sensitivity: "base" }),
+  );
+  return (
+    <Box component="ul" sx={catalogueFilesLayout}>
+      {sortedUris.map((uri) => (
+        <li key={uri}>
+          <FileLink path={uri} uri={uri} />
+        </li>
+      ))}
     </Box>
   );
 }
