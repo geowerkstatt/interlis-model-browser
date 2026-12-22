@@ -22,9 +22,16 @@ const details = (name, repository, extra = {}) => ({
   ...extra,
 });
 
-/** Responses of `GET /model/{md5}/{name}`. Abwasser_V2 has neither file content nor catalogue files. */
+/**
+ * Responses of `GET /model/{md5}/{name}`. Wasser states everything a model can; Abwasser_V2 has neither file content nor
+ * catalogue files, and no title, issuer, referenced models, technical contact or further information.
+ */
 const modelDetails = [
   details("Wasser", repositories.interlis, {
+    title: "Wasserversorgung",
+    tags: ["Wasser", "", "Leitungen"],
+    technicalContact: "mailto:info@interlis.ch",
+    furtherInformation: "https://www.interlis.ch/wasser",
     fileContent: { mD5: md5Of(1), content: wasserFileContent, models: null },
     catalogueFiles: [
       "https://models.interlis.ch/kataloge/wasser/typen.xml",

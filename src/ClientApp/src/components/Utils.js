@@ -3,7 +3,7 @@
  * the repository has no title).
  */
 export const getAllModels = (repositoryNode) => {
-  const repositoryLabel = [repositoryNode.title, new URL(repositoryNode.uri).hostname].filter(Boolean).join(" · ");
+  const repositoryLabel = [repositoryNode.title, hostnameOf(repositoryNode.uri)].filter(Boolean).join(" · ");
 
   return [
     ...(repositoryNode.models?.map((m) => {
@@ -14,7 +14,10 @@ export const getAllModels = (repositoryNode) => {
   ];
 };
 
-/** Shown in the results for a fact the model does not state, as the filter shows a model without issuer. */
+/** The host of an address, such as models.interlis.ch for https://models.interlis.ch/. */
+export const hostnameOf = (uri) => new URL(uri).hostname;
+
+/** Shown for a fact the model does not state, as the filter shows a model without issuer. */
 export const noValue = "-";
 
 /** A date as the UI language writes it in Switzerland, with two-digit day and month as in 01.05.2019. */
