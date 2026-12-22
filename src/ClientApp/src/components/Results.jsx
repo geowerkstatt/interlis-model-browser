@@ -415,7 +415,9 @@ export function Results({ models, repositoryTree, failed, announcer }) {
             )}
           </Box>
         )}
-        {canFilter && models?.length > 0 && <FilterChips repositoryTree={repositoryTree} onCleared={focusHeading} />}
+        {canFilter && models?.length > 0 && (
+          <FilterChips models={models} repositoryTree={repositoryTree} onCleared={focusHeading} />
+        )}
         {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
         {isFilteredOut && (
           <Button variant="contained" onClick={resetAllFilters} sx={{ mt: 4 }}>

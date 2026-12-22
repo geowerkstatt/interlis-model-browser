@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import { issuerSelectionOf } from "./issuers";
 
 /**
  * The URL parameters of the filter beside the results. They filter the loaded result in the browser, while the fixed
@@ -11,7 +12,7 @@ import dayjs from "dayjs";
 export const ResultFilterParams = {
   /** Names of the repositories whose models stay. */
   Repositories: "repository",
-  /** Issuers whose models stay; NO_ISSUER stands for models without one. */
+  /** Issuers whose models stay (issuers.js): domains, or single offices such as admin.ch/blw. */
   Issuers: "issuer",
   /** Schema languages whose models stay. */
   SchemaLanguages: "schemaLanguage",
@@ -25,7 +26,6 @@ export const ResultFilterParams = {
   HideReferencedModelResults: "hideReferencedModelResults",
 };
 
-export const NO_ISSUER = "-";
 export const DATE_FORMAT = "YYYY-MM-DD";
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -39,7 +39,7 @@ const readValues = (searchParams, key) => [...new Set(searchParams.getAll(key).f
 
 export const readResultFilter = (searchParams) => ({
   repositories: readValues(searchParams, ResultFilterParams.Repositories),
-  issuers: readValues(searchParams, ResultFilterParams.Issuers),
+  issuers: issuerSelectionOf(searchParams.getAll(ResultFilterParams.Issuers)),
   schemaLanguages: readValues(searchParams, ResultFilterParams.SchemaLanguages),
   referencedModels: readValues(searchParams, ResultFilterParams.ReferencedModels),
   updatedFrom: readDate(searchParams, ResultFilterParams.UpdatedFrom),
@@ -62,8 +62,6 @@ export function resultFilterQueryOf(searchParams) {
 /** The changes for SearchParams.withChanges that remove every filter beside the results. */
 export const noResultFilter = Object.fromEntries(Object.values(ResultFilterParams).map((key) => [key, null]));
 
-export const issuerOf = (model) => model.issuer ?? NO_ISSUER;
-
 /** The number of values the filter selects in each group, as the group's badge shows it; a date range counts as one. */
 export const selectionCountsOf = (filter) => ({
   repositories: filter.repositories.length,
@@ -78,27 +76,27 @@ export const activeFilterCountOf = (filter) =>
   Object.values(selectionCountsOf(filter)).reduce((sum, count) => sum + count, 0) +
   (filter.hideReferencedModelResults ? 1 : 0);
 
-const isSelected = (selected, value) => selected.length === 0 || selected.includes(value);
+/** The values a model has in each group whose options show how many models they let through. */
+const countedValuesOf = {
+  repositories: (model) => [model.repositoryName],
+  // An issuer counts for its domain and for its office; a model without one has no office.
+  issuers: ({ issuerParts: { domain, office } }) => (office ? [domain, office] : [domain]),
+  schemaLanguages: (model) => [model.schemaLanguage],
+};
+
+const isAnySelected = (selected, values) => selected.length === 0 || values.some((value) => selected.includes(value));
 
 /**
  * What each group of the filter asks of a model: within a group one of the selected values is enough, and a model
  * passes the filter when it passes every group.
  */
 const groupTests = {
-  repositories: (model, filter) => isSelected(filter.repositories, model.repositoryName),
-  issuers: (model, filter) => isSelected(filter.issuers, issuerOf(model)),
-  schemaLanguages: (model, filter) => isSelected(filter.schemaLanguages, model.schemaLanguage),
-  referencedModels: (model, filter) =>
-    filter.referencedModels.length === 0 || model.dependsOnModel.some((name) => filter.referencedModels.includes(name)),
+  repositories: (model, filter) => isAnySelected(filter.repositories, countedValuesOf.repositories(model)),
+  issuers: (model, filter) => isAnySelected(filter.issuers, countedValuesOf.issuers(model)),
+  schemaLanguages: (model, filter) => isAnySelected(filter.schemaLanguages, countedValuesOf.schemaLanguages(model)),
+  referencedModels: (model, filter) => isAnySelected(filter.referencedModels, model.dependsOnModel),
   updated: (model, filter) => isUpdatedBetween(model, filter.updatedFrom, filter.updatedTo),
   directHits: (model, filter) => !(filter.hideReferencedModelResults && model.isDependOnModelResult),
-};
-
-/** The value a model has in each group whose options show how many models they let through. */
-const countedValueOf = {
-  repositories: (model) => model.repositoryName,
-  issuers: issuerOf,
-  schemaLanguages: (model) => model.schemaLanguage,
 };
 
 const failedGroupsOf = (model, filter) => Object.keys(groupTests).filter((group) => !groupTests[group](model, filter));
@@ -112,15 +110,14 @@ export const filterModels = (models, filter) => models.filter((model) => failedG
  * one group stay selectable side by side.
  */
 export function countOptions(models, filter) {
-  const counts = Object.fromEntries(Object.keys(countedValueOf).map((group) => [group, new Map()]));
+  const counts = Object.fromEntries(Object.keys(countedValuesOf).map((group) => [group, new Map()]));
   models.forEach((model) => {
     const failedGroups = failedGroupsOf(model, filter);
-    Object.entries(countedValueOf)
+    Object.entries(countedValuesOf)
       .filter(([group]) => failedGroups.every((failedGroup) => failedGroup === group))
-      .forEach(([group, valueOf]) => {
-        const value = valueOf(model);
-        counts[group].set(value, (counts[group].get(value) ?? 0) + 1);
-      });
+      .forEach(([group, valuesOf]) =>
+        valuesOf(model).forEach((value) => counts[group].set(value, (counts[group].get(value) ?? 0) + 1)),
+      );
   });
   return counts;
 }

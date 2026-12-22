@@ -1,7 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { model, repositoryNode, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
-import { filterOption, filterPanel, modelLinks, openFilter, resultCount, searchFor } from "./support/ui.js";
+import {
+  expectOptions,
+  filterOption,
+  filterPanel,
+  modelLinks,
+  openFilter,
+  removeChip,
+  resultCount,
+  searchFor,
+} from "./support/ui.js";
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
@@ -11,17 +20,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 const checkbox = (page, name) => page.getByRole("checkbox", { name, exact: true });
-const group = (page, title) => filterPanel(page).getByRole("region", { name: new RegExp(`^${title}`) });
-const removeChip = (page, name) => page.getByRole("button", { name: `Filter entfernen: ${name}`, exact: true });
-
-/** Expects the checkboxes of the filter group to have these accessible names, in this order. */
-async function expectOptions(page, title, names) {
-  const options = group(page, title).getByRole("checkbox");
-  await expect(options).toHaveCount(names.length);
-  for (const [index, name] of names.entries()) {
-    await expect(options.nth(index)).toHaveAccessibleName(name);
-  }
-}
 
 /** Types a date into an MUI X date field. Its sections are spinbuttons named in the UI language. */
 async function enterDate(field, day, month, year) {
@@ -33,12 +31,12 @@ async function enterDate(field, day, month, year) {
 
 test("offers the values of the results, none selected, each with its number of models", async ({ page }) => {
   await expectOptions(page, "Modellablagen", ["Bund, 5 Modelle", "Solothurn, 4 Modelle", "INTERLIS, 3 Modelle"]);
-  // The most frequent issuers first.
+  // The most frequent issuers first, models without one last.
   await expectOptions(page, "Herausgeber", [
-    "https://www.geo.admin.ch, 5 Modelle",
-    "https://geo.so.ch, 4 Modelle",
-    "https://www.interlis.ch/models, 2 Modelle",
-    "-, 1 Modell",
+    "admin.ch, 5 Modelle",
+    "so.ch, 4 Modelle",
+    "interlis.ch, 2 Modelle",
+    "Ohne Angabe, 1 Modell",
   ]);
   await expectOptions(page, "Schemasprache", [
     "INTERLIS 2.4, 7 Modelle",
@@ -250,13 +248,6 @@ test("filters by schema language", async ({ page }) => {
     "SO_Gewaesser_V1",
     "Grundwasser_V1_1",
   ]);
-});
-
-test("filters by issuer, including models without one", async ({ page }) => {
-  await filterOption(page, "-").check();
-
-  await expect(resultCount(page)).toHaveText("1 Modell gefunden");
-  await expect(modelLinks(page)).toHaveText(["Abwasser_V2"]);
 });
 
 test("filters by repository without the repositories below it", async ({ page }) => {
