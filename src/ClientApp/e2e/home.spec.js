@@ -162,3 +162,15 @@ test("marks the typed text in the suggested names", async ({ page }) => {
 
   await expect(page.getByRole("option", { name: "Wasserbau_V2" }).locator("mark")).toHaveText("bau");
 });
+
+test("shows all ten suggested names without a scrollbar", async ({ page }) => {
+  const names = Array.from({ length: 10 }, (_, index) => `Wasser_V${index + 1}`);
+  await mockApi(page, { suggest: () => ({ json: names }) });
+  await page.goto("/");
+
+  await searchInput(page).pressSequentially("Wasser");
+
+  const suggestions = page.getByRole("listbox");
+  await expect(suggestions.getByRole("option")).toHaveText(names);
+  expect(await suggestions.evaluate((list) => list.scrollHeight <= list.clientHeight)).toBe(true);
+});
