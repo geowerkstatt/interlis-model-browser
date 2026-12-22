@@ -245,6 +245,9 @@ const themeOptions = {
         // The results page keeps room for the scrollbar from the moment it shows, so results that arrive later and
         // make the page scroll never narrow it.
         "html:has([data-sticky-search])": { scrollbarGutter: "stable" },
+        // While a menu, dialog or drawer locks scrolling, MUI pads the body by the width of the scrollbar it hides. The
+        // room kept above already makes up for it. MUI sets the padding inline, so only !important overrides it.
+        "html:has([data-sticky-search]) body": { paddingRight: "0 !important" },
       }),
     },
     // The design is flat: states show through color, keyboard focus through the theme's focus ring.
