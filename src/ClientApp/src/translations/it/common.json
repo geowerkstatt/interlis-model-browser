@@ -13,7 +13,7 @@
   "copied": "Copiato",
   "copy-failed": "Copia non riuscita",
   "copy-to-clipboard": "Copia negli appunti",
-  "date-fields-failed": "Impossibile caricare i campi della data. Ricarichi la pagina.",
+  "date-fields-failed": "Impossibile caricare i campi della data. Ricaricare la pagina.",
   "date-from": "dal {{date}}",
   "date-range": "dal {{from}} al {{to}}",
   "date-range-reversed": "«Dal» è successivo a «Al».",

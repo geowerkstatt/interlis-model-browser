@@ -73,11 +73,23 @@ const drawerFooterLayout = {
  *
  * `titleId` names the sidebar or the drawer around it; `titleRef` lets the results move the focus to the title.
  * `models` is the unfiltered result, `resultCount` the number of models the filter lets through. `onFold` folds the
- * sidebar away, `onClose` closes the drawer.
+ * sidebar away, `onClose` closes the drawer. `onReset` resets the filter; `resetCount` changes with every reset, also
+ * with one from outside, and drops what the filter keeps out of the URL.
  */
-export function Filter({ variant, titleId, titleRef, models, repositoryTree, resultCount, onFold, onClose }) {
+export function Filter({
+  variant,
+  titleId,
+  titleRef,
+  models,
+  repositoryTree,
+  resultCount,
+  resetCount,
+  onReset,
+  onFold,
+  onClose,
+}) {
   const { t } = useTranslation("common");
-  const { filter, changeFilter, resetFilter } = useResultFilter();
+  const { filter, changeFilter } = useResultFilter();
   // A new search starts the lists over: short, and without a text in their search fields.
   const [searchParams] = useSearchParams();
   const searchTerm = searchParams.get(SearchParams.Query);
@@ -88,8 +100,6 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
   const counts = useMemo(() => countOptions(models, countedFilter), [models, countedFilter]);
   const hasReferencedModelResults = useMemo(() => models.some((model) => model.isDependOnModelResult), [models]);
   const [collapsedGroups, setCollapsedGroups] = useState(() => initiallyCollapsedGroups(filter));
-  // Resetting also drops a date the user is still typing, which lives in the date group until it is complete.
-  const [resetCount, setResetCount] = useState(0);
   const groups = useRef(null);
   const keepFocus = useKeptFocus(groups);
   const inDrawer = variant === "drawer";
@@ -97,8 +107,7 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
   // The reset buttons go away or turn disabled without a filter, so the title takes the focus.
   const reset = () => {
     titleRef.current?.focus();
-    setResetCount((count) => count + 1);
-    resetFilter();
+    onReset();
   };
 
   // Only the group the reader toggles is stored, so a group a link opened keeps its own stored state.

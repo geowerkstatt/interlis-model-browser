@@ -321,6 +321,37 @@ test.describe("the range", () => {
     await expect(page).toHaveURL(/\/\?query=Wasser$/);
   });
 
+  // INTERLIS 2.2 leaves no model, so the hint with its own button shows as well.
+  for (const [place, resetButton] of [
+    ["in the sidebar", (page) => filterPanel(page).getByRole("button", { name: "Alle zurücksetzen" })],
+    ["above the results", (page) => chips(page).locator("../..").getByRole("button", { name: "Alle zurücksetzen" })],
+    ["in the empty result", (page) => page.getByRole("button", { name: "Alle Filter zurücksetzen" })],
+  ]) {
+    test(`closes without a date when all filters are reset ${place}`, async ({ page }) => {
+      await page.goto("/?query=Wasser&schemaLanguage=ili2_2");
+      await choice(page, "Zeitraum wählen").check();
+
+      await resetButton(page).click();
+
+      await expect(resultCount(page)).toHaveText("8 Modelle gefunden");
+      await expect(choice(page, "Alle")).toBeChecked();
+      await expect(dateField(page, "Von")).toHaveCount(0);
+    });
+
+    test(`forgets the dates it was left with when all filters are reset ${place}`, async ({ page }) => {
+      await page.goto("/?query=Wasser&schemaLanguage=ili2_2&updatedFrom=2025-01-31");
+      await choice(page, "Alle").check();
+      await resetButton(page).click();
+      await expect(resultCount(page)).toHaveText("8 Modelle gefunden");
+
+      await choice(page, "Zeitraum wählen").check();
+
+      await expect(dateField(page, "Von")).toBeVisible();
+      await expect(page).toHaveURL(/\/\?query=Wasser$/);
+      await expect(resultCount(page)).toHaveText("8 Modelle gefunden");
+    });
+  }
+
   test("offers no days in the calendar that would reverse it", async ({ page }) => {
     await page.goto("/?query=Wasser&updatedFrom=2026-01-15&updatedTo=2026-01-20");
 

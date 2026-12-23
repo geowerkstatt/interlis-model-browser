@@ -90,11 +90,12 @@ function chipsOf(filter, repositoryTree, issuerDomains, t, language) {
 /**
  * The active filters above the results, one chip per selected value, each with a button that removes it, and a button
  * that resets them all. Nothing shows without an active filter. The focus moves to the next chip when one goes, and
- * `onCleared` takes it when none is left. `models` is the unfiltered result, whose spelling names the issuers.
+ * `onCleared` takes it when none is left. `onReset` resets the filter and takes the focus too. `models` is the
+ * unfiltered result, whose spelling names the issuers.
  */
-export function FilterChips({ models, repositoryTree, onCleared }) {
+export function FilterChips({ models, repositoryTree, onCleared, onReset }) {
   const { t, i18n } = useTranslation("common");
-  const { filter, changeFilter, resetFilter } = useResultFilter();
+  const { filter, changeFilter } = useResultFilter();
   const removeButtons = useRef(new Map());
   const issuerDomains = useMemo(() => issuersByDomain(models), [models]);
   const chips = chipsOf(filter, repositoryTree, issuerDomains, t, i18n.language);
@@ -111,11 +112,6 @@ export function FilterChips({ models, repositoryTree, onCleared }) {
       onCleared();
     }
     changeFilter(chips[index].changes);
-  };
-
-  const resetAll = () => {
-    onCleared();
-    resetFilter();
   };
 
   return (
@@ -152,7 +148,7 @@ export function FilterChips({ models, repositoryTree, onCleared }) {
           );
         })}
       </Box>
-      <Button variant="text" onClick={resetAll}>
+      <Button variant="text" onClick={onReset}>
         {t("reset-all")}
       </Button>
     </Box>
