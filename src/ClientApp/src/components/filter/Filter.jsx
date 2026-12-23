@@ -1,15 +1,22 @@
 import { useDeferredValue, useMemo, useRef, useState } from "react";
-import { Box, Button, FormControlLabel, FormGroup, IconButton, Switch, Tooltip, Typography } from "@mui/material";
+import { Box, Button, IconButton, Tooltip, Typography } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { SearchParams } from "../SearchParams";
 import { readPreference, storePreference } from "../storedPreference";
+import { DirectHitsFilter } from "./DirectHitsFilter";
 import { IssuerFilter } from "./IssuerFilter";
 import { ReferencedModelFilter } from "./ReferencedModelFilter";
 import { RepositoryFilter } from "./RepositoryFilter";
-import { activeFilterCountOf, countOptions, ResultFilterParams, selectionCountsOf } from "./ResultFilter";
+import {
+  activeFilterCountOf,
+  countOptions,
+  ResultFilterParams,
+  selectionCountsOf,
+  UpdatedChoices,
+} from "./ResultFilter";
 import { SchemaLanguageFilter } from "./SchemaLanguageFilter";
 import { UpdatedFilter } from "./UpdatedFilter";
 import { useKeptFocus } from "./useKeptFocus";
@@ -57,7 +64,6 @@ const drawerFooterLayout = {
   borderTop: 1,
   borderColor: "border.default",
 };
-const switchLayout = { py: 3, borderTop: 1, borderColor: "border.default" };
 
 /**
  * The filter: its title, its groups and the controls around them, as `variant` "sidebar" beside the results or
@@ -67,11 +73,23 @@ const switchLayout = { py: 3, borderTop: 1, borderColor: "border.default" };
  *
  * `titleId` names the sidebar or the drawer around it; `titleRef` lets the results move the focus to the title.
  * `models` is the unfiltered result, `resultCount` the number of models the filter lets through. `onFold` folds the
- * sidebar away, `onClose` closes the drawer.
+ * sidebar away, `onClose` closes the drawer. `onReset` resets the filter; `resetCount` changes with every reset, also
+ * with one from outside, and drops what the filter keeps out of the URL.
  */
-export function Filter({ variant, titleId, titleRef, models, repositoryTree, resultCount, onFold, onClose }) {
+export function Filter({
+  variant,
+  titleId,
+  titleRef,
+  models,
+  repositoryTree,
+  resultCount,
+  resetCount,
+  onReset,
+  onFold,
+  onClose,
+}) {
   const { t } = useTranslation("common");
-  const { filter, changeFilter, resetFilter } = useResultFilter();
+  const { filter, changeFilter } = useResultFilter();
   // A new search starts the lists over: short, and without a text in their search fields.
   const [searchParams] = useSearchParams();
   const searchTerm = searchParams.get(SearchParams.Query);
@@ -82,8 +100,6 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
   const counts = useMemo(() => countOptions(models, countedFilter), [models, countedFilter]);
   const hasReferencedModelResults = useMemo(() => models.some((model) => model.isDependOnModelResult), [models]);
   const [collapsedGroups, setCollapsedGroups] = useState(() => initiallyCollapsedGroups(filter));
-  // Resetting also drops a date the user is still typing, which lives in the date group until it is complete.
-  const [resetCount, setResetCount] = useState(0);
   const groups = useRef(null);
   const keepFocus = useKeptFocus(groups);
   const inDrawer = variant === "drawer";
@@ -91,8 +107,7 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
   // The reset buttons go away or turn disabled without a filter, so the title takes the focus.
   const reset = () => {
     titleRef.current?.focus();
-    setResetCount((count) => count + 1);
-    resetFilter();
+    onReset();
   };
 
   // Only the group the reader toggles is stored, so a group a link opened keeps its own stored state.
@@ -131,20 +146,12 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
         )}
       </Box>
       <Box ref={groups} sx={inDrawer ? drawerBodyLayout : undefined}>
-        {hasReferencedModelResults && (
-          <FormGroup sx={switchLayout}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={filter.hideReferencedModelResults}
-                  onChange={(event) =>
-                    changeFilter({ [ResultFilterParams.HideReferencedModelResults]: event.target.checked })
-                  }
-                />
-              }
-              label={t("hide-results-for-depends-on-models")}
-            />
-          </FormGroup>
+        {(hasReferencedModelResults || filter.hideReferencedModelResults) && (
+          <DirectHitsFilter
+            isOn={filter.hideReferencedModelResults}
+            count={counts.directHits.get(true) ?? 0}
+            onChange={changeParam(ResultFilterParams.HideReferencedModelResults)}
+          />
         )}
         <RepositoryFilter
           key={`repositories ${searchTerm}`}
@@ -173,8 +180,9 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
         <UpdatedFilter
           {...groupProps("updated")}
           key={resetCount}
-          from={filter.updatedFrom}
-          to={filter.updatedTo}
+          choice={filter.updated}
+          range={filter.updatedRanges[UpdatedChoices.Range]}
+          counts={counts.updated}
           onChange={changeFilter}
         />
         <ReferencedModelFilter

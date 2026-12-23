@@ -7,7 +7,7 @@ import { schemaLanguageLabel } from "../SchemaLanguages";
 import { formatDate } from "../Utils";
 import { issuerLabel, issuersByDomain } from "./issuers";
 import { describeRepository, repositoriesByName } from "./repositories";
-import { ResultFilterParams } from "./ResultFilter";
+import { noUpdatedFilter, ResultFilterParams, UpdatedChoices } from "./ResultFilter";
 import { useResultFilter } from "./useResultFilter";
 
 const rowLayout = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2, mt: 4 };
@@ -18,17 +18,17 @@ const valueLayout = { minWidth: 0, fontWeight: "fontWeightMedium", overflow: "hi
 // Interpolated values are names and addresses, which React escapes itself.
 const verbatim = { interpolation: { escapeValue: false } };
 
-/** The date range of the filter as the chip shows it, in the UI language; null without a range. */
-function dateRangeOf(filter, t, language) {
+/** The period or the range of the last update as the chip shows it, in the UI language. */
+function updatedLabel({ updated, updatedRanges }, t, language) {
+  if (updated !== UpdatedChoices.Range) {
+    return t(`updated-${updated}`);
+  }
   const format = (date) => formatDate(dayjs(date).toDate(), language);
-  const { updatedFrom: from, updatedTo: to } = filter;
+  const { from, to } = updatedRanges[updated];
   if (from && to) {
     return t("date-range", { from: format(from), to: format(to) });
   }
-  if (from || to) {
-    return from ? t("date-from", { date: format(from) }) : t("date-until", { date: format(to) });
-  }
-  return null;
+  return from ? t("date-from", { date: format(from) }) : t("date-until", { date: format(to) });
 }
 
 /** One chip per selected value, each with its group, its value and the URL changes that remove it. */
@@ -42,8 +42,6 @@ function chipsOf(filter, repositoryTree, issuerDomains, t, language) {
       value: labelOf(value),
       changes: { [param]: without(values, value) },
     }));
-  const dateRange = dateRangeOf(filter, t, language);
-
   return [
     ...valueChips(
       t("model-repository"),
@@ -60,16 +58,16 @@ function chipsOf(filter, repositoryTree, issuerDomains, t, language) {
       filter.schemaLanguages,
       schemaLanguageLabel,
     ),
-    ...(dateRange
-      ? [
+    ...(filter.updated === UpdatedChoices.Any
+      ? []
+      : [
           {
             key: "updated",
             group: t("filter-chip-updated"),
-            value: dateRange,
-            changes: { [ResultFilterParams.UpdatedFrom]: null, [ResultFilterParams.UpdatedTo]: null },
+            value: updatedLabel(filter, t, language),
+            changes: noUpdatedFilter,
           },
-        ]
-      : []),
+        ]),
     ...valueChips(
       t("filter-chip-referenced-model"),
       ResultFilterParams.ReferencedModels,
@@ -92,11 +90,12 @@ function chipsOf(filter, repositoryTree, issuerDomains, t, language) {
 /**
  * The active filters above the results, one chip per selected value, each with a button that removes it, and a button
  * that resets them all. Nothing shows without an active filter. The focus moves to the next chip when one goes, and
- * `onCleared` takes it when none is left. `models` is the unfiltered result, whose spelling names the issuers.
+ * `onCleared` takes it when none is left. `onReset` resets the filter and takes the focus too. `models` is the
+ * unfiltered result, whose spelling names the issuers.
  */
-export function FilterChips({ models, repositoryTree, onCleared }) {
+export function FilterChips({ models, repositoryTree, onCleared, onReset }) {
   const { t, i18n } = useTranslation("common");
-  const { filter, changeFilter, resetFilter } = useResultFilter();
+  const { filter, changeFilter } = useResultFilter();
   const removeButtons = useRef(new Map());
   const issuerDomains = useMemo(() => issuersByDomain(models), [models]);
   const chips = chipsOf(filter, repositoryTree, issuerDomains, t, i18n.language);
@@ -113,11 +112,6 @@ export function FilterChips({ models, repositoryTree, onCleared }) {
       onCleared();
     }
     changeFilter(chips[index].changes);
-  };
-
-  const resetAll = () => {
-    onCleared();
-    resetFilter();
   };
 
   return (
@@ -154,7 +148,7 @@ export function FilterChips({ models, repositoryTree, onCleared }) {
           );
         })}
       </Box>
-      <Button variant="text" onClick={resetAll}>
+      <Button variant="text" onClick={onReset}>
         {t("reset-all")}
       </Button>
     </Box>

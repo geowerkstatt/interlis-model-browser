@@ -163,6 +163,9 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   const filterButton = useRef(null);
   const filterTitle = useRef(null);
   const { filter, resetFilter } = useResultFilter();
+  // The filter keeps some of its state out of the URL, such as a date the reader is still typing. Counting the resets
+  // tells it to drop that too, whichever button resets it.
+  const [resetCount, setResetCount] = useState(0);
   // Without the filter nothing could show or remove its filters, so they do not apply.
   const filteredModels = useMemo(() => {
     if (!models) {
@@ -313,6 +316,11 @@ export function Results({ models, repositoryTree, failed, announcer }) {
     (folded ? filterButton : filterTitle).current?.focus();
   };
 
+  const resetFilterAndCount = () => {
+    setResetCount((count) => count + 1);
+    resetFilter();
+  };
+
   const showsSidebar = canFilter && isWide && !isFilterFolded;
   const showsFilterButton = canFilter && (!isWide || isFilterFolded);
   const openFilter = () => (isWide ? foldFilter(false) : setIsDrawerOpen(true));
@@ -324,6 +332,8 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       models={models ?? noModels}
       repositoryTree={repositoryTree}
       resultCount={filteredModels.length}
+      resetCount={resetCount}
+      onReset={resetFilterAndCount}
       onFold={() => foldFilter(true)}
       onClose={() => setIsDrawerOpen(false)}
     />
@@ -343,9 +353,9 @@ export function Results({ models, repositoryTree, failed, announcer }) {
 
   // Chips and buttons that remove the last filter go away with it, so the heading takes the focus.
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
-  const resetAllFilters = () => {
+  const resetFromResults = () => {
     focusHeading();
-    resetFilter();
+    resetFilterAndCount();
   };
   // Changes with the number of models, for example when a filter changes, but not with the page or the view.
   const announcement = isLoading ? t("searching") : [title, hint].filter(Boolean).join(". ");
@@ -416,11 +426,16 @@ export function Results({ models, repositoryTree, failed, announcer }) {
           </Box>
         )}
         {canFilter && models?.length > 0 && (
-          <FilterChips models={models} repositoryTree={repositoryTree} onCleared={focusHeading} />
+          <FilterChips
+            models={models}
+            repositoryTree={repositoryTree}
+            onCleared={focusHeading}
+            onReset={resetFromResults}
+          />
         )}
         {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
         {isFilteredOut && (
-          <Button variant="contained" onClick={resetAllFilters} sx={{ mt: 4 }}>
+          <Button variant="contained" onClick={resetFromResults} sx={{ mt: 4 }}>
             {t("reset-all-filters")}
           </Button>
         )}
