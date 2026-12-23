@@ -69,6 +69,8 @@ const paginationSelectIcon = 18;
 const checkbox = { icon: 24, box: 18, target: 32, labelGap: 10 };
 const checkboxPadding = (checkbox.target - checkbox.icon) / 2;
 const checkboxBoxInset = checkboxPadding + (checkbox.icon - checkbox.box) / 2;
+// MUI draws the radio button 20 px wide in its 24 px icon; this size makes it as wide as the checkbox's box.
+const radioIcon = checkbox.icon * (checkbox.box / 20);
 const inputLineHeight = type.bodyS.lineHeight;
 const inputPaddingBlock = (control.height - inputLineHeight) / 2;
 const smallInputPaddingBlock = (control.smallHeight - inputLineHeight) / 2;
@@ -502,11 +504,21 @@ const themeOptions = {
         },
       },
     },
+    MuiRadio: {
+      styleOverrides: {
+        root: {
+          padding: (checkbox.target - radioIcon) / 2,
+          color: color.border.strong,
+          "&:hover:not(.Mui-disabled)": { color: color.primary.default },
+          "& .MuiSvgIcon-root": { fontSize: radioIcon },
+        },
+      },
+    },
     MuiFormControlLabel: {
       styleOverrides: {
         root: {
-          // Aligns the box, not its touch target, with the text above and sets the Figma gap to the label.
-          "&:has(> .MuiCheckbox-root)": {
+          // Aligns the box or circle, not its touch target, with the text above and sets the Figma gap to the label.
+          "&:has(> .MuiCheckbox-root, > .MuiRadio-root)": {
             marginLeft: -checkboxBoxInset,
             "& .MuiFormControlLabel-label": { paddingLeft: checkbox.labelGap - checkboxBoxInset },
           },

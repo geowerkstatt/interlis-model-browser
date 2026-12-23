@@ -1,15 +1,22 @@
 import { useDeferredValue, useMemo, useRef, useState } from "react";
-import { Box, Button, FormControlLabel, FormGroup, IconButton, Switch, Tooltip, Typography } from "@mui/material";
+import { Box, Button, IconButton, Tooltip, Typography } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { SearchParams } from "../SearchParams";
 import { readPreference, storePreference } from "../storedPreference";
+import { DirectHitsFilter } from "./DirectHitsFilter";
 import { IssuerFilter } from "./IssuerFilter";
 import { ReferencedModelFilter } from "./ReferencedModelFilter";
 import { RepositoryFilter } from "./RepositoryFilter";
-import { activeFilterCountOf, countOptions, ResultFilterParams, selectionCountsOf } from "./ResultFilter";
+import {
+  activeFilterCountOf,
+  countOptions,
+  ResultFilterParams,
+  selectionCountsOf,
+  UpdatedChoices,
+} from "./ResultFilter";
 import { SchemaLanguageFilter } from "./SchemaLanguageFilter";
 import { UpdatedFilter } from "./UpdatedFilter";
 import { useKeptFocus } from "./useKeptFocus";
@@ -57,7 +64,6 @@ const drawerFooterLayout = {
   borderTop: 1,
   borderColor: "border.default",
 };
-const switchLayout = { py: 3, borderTop: 1, borderColor: "border.default" };
 
 /**
  * The filter: its title, its groups and the controls around them, as `variant` "sidebar" beside the results or
@@ -131,20 +137,12 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
         )}
       </Box>
       <Box ref={groups} sx={inDrawer ? drawerBodyLayout : undefined}>
-        {hasReferencedModelResults && (
-          <FormGroup sx={switchLayout}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={filter.hideReferencedModelResults}
-                  onChange={(event) =>
-                    changeFilter({ [ResultFilterParams.HideReferencedModelResults]: event.target.checked })
-                  }
-                />
-              }
-              label={t("hide-results-for-depends-on-models")}
-            />
-          </FormGroup>
+        {(hasReferencedModelResults || filter.hideReferencedModelResults) && (
+          <DirectHitsFilter
+            isOn={filter.hideReferencedModelResults}
+            count={counts.directHits.get(true) ?? 0}
+            onChange={changeParam(ResultFilterParams.HideReferencedModelResults)}
+          />
         )}
         <RepositoryFilter
           key={`repositories ${searchTerm}`}
@@ -173,8 +171,9 @@ export function Filter({ variant, titleId, titleRef, models, repositoryTree, res
         <UpdatedFilter
           {...groupProps("updated")}
           key={resetCount}
-          from={filter.updatedFrom}
-          to={filter.updatedTo}
+          choice={filter.updated}
+          range={filter.updatedRanges[UpdatedChoices.Range]}
+          counts={counts.updated}
           onChange={changeFilter}
         />
         <ReferencedModelFilter
