@@ -1,26 +1,10 @@
-import { Fragment, useMemo } from "react";
-import { Box } from "@mui/material";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { FilterOption } from "./FilterOption";
+import { FilterOptions } from "./FilterOptions";
 import { FilterSection } from "./FilterSection";
-import { issuerOptionsOf, issuersByDomain, searchIssuers, toggleDomain, toggleOffice } from "./issuers";
-import { isHit } from "./options";
-import { OptionSearch, useOptionSearch } from "./OptionSearch";
-import { ShortList } from "./ShortList";
+import { issuerOptionsOf, issuersByDomain, toggleIssuer } from "./issuers";
 
-const shortListLength = 5;
 const searchTexts = { label: "find-issuer", noHits: "no-issuer-found" };
-
-// The offices of a domain hang on a line below the middle of its box, their boxes in line with its label.
-const officesLayout = {
-  display: "flex",
-  flexDirection: "column",
-  ml: 2,
-  pl: 4.5,
-  mb: 2,
-  borderLeft: 2,
-  borderColor: "border.default",
-};
 
 /**
  * The group of the filter for the issuers in two levels (issuers.js): the domains, and below a selected domain its
@@ -46,69 +30,14 @@ export function IssuerFilter({ models, selected, counts, open, onToggle, onChang
       open={open}
       onToggle={onToggle}
     >
-      <IssuerOptions options={options} selected={selected} onChange={onChange} />
+      <FilterOptions
+        options={options}
+        selected={selected}
+        limit={5}
+        searchTexts={searchTexts}
+        toggle={toggleIssuer}
+        onChange={onChange}
+      />
     </FilterSection>
   );
 }
-
-/**
- * The domains with their offices. Both levels show a short list first (ShortList), and one field above them searches
- * the domains and all their offices, selected or not, as soon as one of the lists is longer than that.
- */
-function IssuerOptions({ options, selected, onChange }) {
-  const search = useOptionSearch();
-  const { term } = search;
-  const isSearching = term !== "";
-  const hits = useMemo(() => (term === "" ? options : searchIssuers(options, term)), [options, term]);
-  const isLong = [options, ...options.map(({ offices }) => offices)].some((list) => list.length > shortListLength);
-  const changeDomain = (domain, isChecked) => onChange(toggleDomain(selected, domain, isChecked));
-  const changeOffice = (office, isChecked) => onChange(toggleOffice(selected, office, isChecked));
-
-  const optionOf = ({ value, label, detail, count, isSelected, isPartial }, onToggle) => (
-    <FilterOption
-      key={value}
-      value={value}
-      label={label}
-      detail={detail}
-      count={count}
-      term={term}
-      isSelected={isSelected}
-      isPartial={isPartial}
-      onToggle={onToggle}
-    />
-  );
-
-  return (
-    <>
-      {/* A field that holds text stays, also when unticking an issuer leaves only short lists. */}
-      {(isLong || search.text !== "") && (
-        <OptionSearch search={search} texts={searchTexts} hitCount={isSearching ? hitCountOf(hits, term) : 0} />
-      )}
-      <ShortList options={hits} limit={shortListLength} showsAll={isSearching} onToggle={changeDomain}>
-        {(domain, onToggle) => (
-          <Fragment key={domain.value}>
-            {optionOf(domain, onToggle)}
-            {domain.showsOffices && (
-              <Box role="group" aria-label={domain.label} sx={officesLayout}>
-                <ShortList
-                  options={domain.offices}
-                  limit={shortListLength}
-                  showsAll={isSearching}
-                  onToggle={changeOffice}
-                >
-                  {optionOf}
-                </ShortList>
-              </Box>
-            )}
-          </Fragment>
-        )}
-      </ShortList>
-    </>
-  );
-}
-
-/** The number of shown domains and offices that the term finds, without the domains that only head their offices. */
-const hitCountOf = (domains, term) =>
-  domains
-    .flatMap((domain) => (domain.showsOffices ? [domain, ...domain.offices] : [domain]))
-    .filter((option) => isHit(option, term)).length;

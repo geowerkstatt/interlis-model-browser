@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { byCount, increase } from "./counts";
 import { FilterOptions } from "./FilterOptions";
 import { FilterSection } from "./FilterSection";
+import { optionOf } from "./options";
 import { referencedModelsOf } from "./ResultFilter";
 
-const shortListLength = 5;
 const searchTexts = { label: "find-referenced-model", noHits: "no-referenced-model-found" };
 
 /** The names of the models that the models of the result reference, the most frequent first. */
@@ -26,8 +26,7 @@ export function ReferencedModelFilter({ models, selected, counts, open, onToggle
   const { t } = useTranslation("common");
   const names = useMemo(() => referencedModelNames(models), [models]);
   const options = useMemo(
-    () =>
-      [...new Set([...names, ...selected])].map((name) => ({ value: name, label: name, count: counts.get(name) ?? 0 })),
+    () => [...new Set([...names, ...selected])].map((name) => ({ ...optionOf(name, selected, counts), label: name })),
     [names, selected, counts],
   );
 
@@ -42,13 +41,7 @@ export function ReferencedModelFilter({ models, selected, counts, open, onToggle
       open={open}
       onToggle={onToggle}
     >
-      <FilterOptions
-        options={options}
-        selected={selected}
-        limit={shortListLength}
-        searchTexts={searchTexts}
-        onChange={onChange}
-      />
+      <FilterOptions options={options} selected={selected} limit={5} searchTexts={searchTexts} onChange={onChange} />
     </FilterSection>
   );
 }

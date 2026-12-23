@@ -5,6 +5,7 @@ import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import { useTranslation } from "react-i18next";
 import { foldText } from "../textSearch";
 import { visuallyHidden } from "../visuallyHidden";
+import { countHits } from "./options";
 
 const iconLayout = { fontSize: 20, color: "text.subtle" };
 const noHitsLayout = { py: 1.5, color: "text.secondary", overflowWrap: "anywhere" };
@@ -22,15 +23,16 @@ export function useOptionSearch() {
 
 /**
  * The field that searches among the options of a group. `search` comes from useOptionSearch, `texts` holds the
- * translation keys of its `label` and of its message `noHits`, and `hitCount` is the number of options found, which
+ * translation keys of its `label` and of its message `noHits`, and `hits` are the options found, whose number
  * screen readers hear. Escape and the button in the field clear it; while it holds text, Escape does nothing else, such
  * as closing the drawer around it.
  */
-export function OptionSearch({ search, texts, hitCount }) {
+export function OptionSearch({ search, texts, hits }) {
   const { t } = useTranslation("common");
   const input = useRef(null);
   const { text, setText, searchedText, term } = search;
-  const hasNoHits = term !== "" && hitCount === 0;
+  const hitCount = term === "" ? null : countHits(hits, term);
+  const hasNoHits = hitCount === 0;
 
   // The button goes away with the text, so the focus moves on to the field.
   const clear = () => {
@@ -75,7 +77,7 @@ export function OptionSearch({ search, texts, hitCount }) {
       />
       <Typography aria-live="polite" sx={hasNoHits ? noHitsLayout : visuallyHidden}>
         {hasNoHits && t(texts.noHits, { term: searchedText, interpolation: { escapeValue: false } })}
-        {term !== "" && !hasNoHits && t("hit-count", { count: hitCount })}
+        {hitCount > 0 && t("hit-count", { count: hitCount })}
       </Typography>
     </>
   );

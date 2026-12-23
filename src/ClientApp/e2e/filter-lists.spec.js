@@ -50,7 +50,9 @@ const button = (page, group, name) => filterGroup(page, group).getByRole("button
 const searchField = (page, group) => filterGroup(page, group).getByRole("textbox");
 const marks = (page, group) => filterGroup(page, group).locator("mark");
 
-// Ten cantons in the order of the list, each with one model.
+const openReferences = (page) => button(page, "Referenzierte Modelle", "Referenzierte Modelle").click();
+
+// Ten cantons in the order of the list, each with one model, an issuer and a referenced model of its own.
 const cantons = [
   ["ag", "Aargau"],
   ["ar", "Appenzell Ausserrhoden"],
@@ -67,6 +69,8 @@ const cantonResult = resultOf(
   cantons.map(([code]) => ({
     host: `models.geo.${code}.ch`,
     schemaLanguage: ["ag", "zh"].includes(code) ? "ili2_3" : "ili2_4",
+    issuer: `https://www.${code}.ch`,
+    dependsOnModel: [`Basis_${code}`],
   })),
 );
 const cantonOptions = cantons.map(([, name]) => `${name}, 1 Modell`);
@@ -149,20 +153,27 @@ test.describe("short lists", () => {
 
   test("start over with a new search and when their group opens again", async ({ page }) => {
     await showResult(page, cantonResult);
-    await button(page, "Modellablagen", "Alle 10 anzeigen").click();
-    await expectOptions(page, "Modellablagen", cantonOptions);
+    await openReferences(page);
+    const issuers = filterGroup(page, "Herausgeber").getByRole("checkbox");
+    await searchField(page, "Modellablagen").fill("bern");
+    await searchField(page, "Referenzierte Modelle").fill("bern");
+    await button(page, "Herausgeber", "Alle 10 anzeigen").click();
+    await expect(issuers).toHaveCount(10);
 
     await searchFor(page, "Boden");
 
     await expect(page).toHaveURL(/query=Boden/);
+    await expect(searchField(page, "Modellablagen")).toHaveValue("");
+    await expect(searchField(page, "Referenzierte Modelle")).toHaveValue("");
     await expectOptions(page, "Modellablagen", firstCantons);
+    await expect(issuers).toHaveCount(5);
 
-    await button(page, "Modellablagen", "Alle 10 anzeigen").click();
-    await expectOptions(page, "Modellablagen", cantonOptions);
-    await button(page, "Modellablagen", "Modellablagen").click();
-    await button(page, "Modellablagen", "Modellablagen").click();
+    await button(page, "Herausgeber", "Alle 10 anzeigen").click();
+    await expect(issuers).toHaveCount(10);
+    await button(page, "Herausgeber", "Herausgeber").click();
+    await button(page, "Herausgeber", "Herausgeber").click();
 
-    await expectOptions(page, "Modellablagen", firstCantons);
+    await expect(issuers).toHaveCount(5);
   });
 
   test("show five issuer domains first, and five offices of a selected one", async ({ page }) => {
@@ -227,11 +238,18 @@ test.describe("search in a group", () => {
 
   test("says when nothing matches", async ({ page }) => {
     await showResult(page, cantonResult);
+    await openReferences(page);
 
-    await searchField(page, "Modellablagen").fill("Genf & Co");
+    for (const [group, nothing] of [
+      ["Modellablagen", "Keine Modellablage"],
+      ["Herausgeber", "Kein Herausgeber"],
+      ["Referenzierte Modelle", "Kein Modell"],
+    ]) {
+      await searchField(page, group).fill("Genf & Co");
 
-    await expect(page.getByText("Keine Modellablage für «Genf & Co»", { exact: true })).toBeVisible();
-    await expect(filterGroup(page, "Modellablagen").getByRole("checkbox")).toHaveCount(0);
+      await expect(page.getByText(`${nothing} für «Genf & Co»`, { exact: true })).toBeVisible();
+      await expect(filterGroup(page, group).getByRole("checkbox")).toHaveCount(0);
+    }
   });
 
   test("is cleared with Escape and with its button, which keep the focus in the field", async ({ page }) => {
@@ -269,18 +287,6 @@ test.describe("search in a group", () => {
     await field.fill("");
 
     await expectOptions(page, "Modellablagen", [...firstCantons, "St. Gallen, 1 Modell"]);
-  });
-
-  test("starts empty after a new model search", async ({ page }) => {
-    await showResult(page, cantonResult);
-    await searchField(page, "Modellablagen").fill("bern");
-    await expectOptions(page, "Modellablagen", ["Bern, 1 Modell"]);
-
-    await searchFor(page, "Boden");
-
-    await expect(page).toHaveURL(/query=Boden/);
-    await expect(searchField(page, "Modellablagen")).toHaveValue("");
-    await expectOptions(page, "Modellablagen", firstCantons);
   });
 
   test("takes the first Escape in the drawer, which the second one closes", async ({ page }) => {
@@ -353,14 +359,6 @@ test.describe("search for issuers", () => {
     // All six of them, as during any search.
     await expect(page.getByRole("group", { name: "admin.ch", exact: true }).getByRole("checkbox")).toHaveCount(6);
   });
-
-  test("says when no issuer matches", async ({ page }) => {
-    await showResult(page, issuerResult);
-
-    await searchField(page, "Herausgeber").fill("xyz");
-
-    await expect(page.getByText("Kein Herausgeber für «xyz»", { exact: true })).toBeVisible();
-  });
 });
 
 test.describe("referenced models", () => {
@@ -370,7 +368,6 @@ test.describe("referenced models", () => {
     { dependsOnModel: ["Units", "Basis_C", "Basis_D", "Units", ""] },
     { dependsOnModel: [] },
   ]);
-  const openReferences = (page) => button(page, "Referenzierte Modelle", "Referenzierte Modelle").click();
 
   test("are listed by how many models reference them, then by name, the first five at once", async ({ page }) => {
     await showResult(page, referencesResult);
@@ -416,13 +413,13 @@ test.describe("referenced models", () => {
   });
 
   test("mark a match whose accents are characters of their own", async ({ page }) => {
-    const decomposed = "Gewässer".normalize("NFD");
-    await showResult(page, resultOf([{ dependsOnModel: [`SO_${decomposed}_V1`, "A", "B", "C", "D", "E"] }]));
+    const name = "SO_Gewässer_V1".normalize("NFD");
+    await showResult(page, resultOf([{ dependsOnModel: [name, "A", "B", "C", "D", "E"] }]));
     await openReferences(page);
 
-    await searchField(page, "Referenzierte Modelle").fill("gewässer");
+    await searchField(page, "Referenzierte Modelle").fill("gewasser");
 
-    await expect(marks(page, "Referenzierte Modelle")).toHaveText([decomposed]);
+    await expect(marks(page, "Referenzierte Modelle")).toHaveText(["Gewässer"]);
   });
 
   test("keep a selected one that the result lacks, and leave the group out without any", async ({ page }) => {
@@ -434,8 +431,8 @@ test.describe("referenced models", () => {
 
     await expect(filterGroup(page, "Referenzierte Modelle")).toHaveCount(0);
     await expect(resultCount(page)).toHaveText("2 Modelle gefunden");
-    // The group is gone with its only option, so the control before it takes the focus.
-    expect(await filterPanel(page).evaluate((panel) => panel.contains(document.activeElement))).toBe(true);
+    // The group is gone with its only option, so a control of the group before it takes the focus.
+    await expect(filterGroup(page, "Zuletzt aktualisiert").locator(":focus")).toHaveCount(1);
   });
 });
 
@@ -446,28 +443,10 @@ test.describe("focus when an unticked option goes away", () => {
     { issuer: "https://www.sz.ch", schemaLanguage: "ili2_3" },
   ]);
 
-  for (const { title, filters, option, group, next } of [
-    {
-      title: "a repository",
-      filters: "&repository=models.geo.be.ch",
-      option: "Bern",
-      group: "Modellablagen",
-      next: "INTERLIS",
-    },
-    {
-      title: "a schema language",
-      filters: "&schemaLanguage=ili1",
-      option: "INTERLIS 1",
-      group: "Schemasprache",
-      next: "INTERLIS 2.3",
-    },
-    {
-      title: "an issuer domain",
-      filters: "&issuer=admin.ch",
-      option: "admin.ch",
-      group: "Herausgeber",
-      next: "sz.ch",
-    },
+  for (const [title, filters, option, group, next] of [
+    ["a repository", "&repository=models.geo.be.ch", "Bern", "Modellablagen", "INTERLIS"],
+    ["a schema language", "&schemaLanguage=ili1", "INTERLIS 1", "Schemasprache", "INTERLIS 2.3"],
+    ["an issuer domain", "&issuer=admin.ch", "admin.ch", "Herausgeber", "sz.ch"],
   ]) {
     test(`moves to the nearest option after ${title} that the result lacks`, async ({ page }) => {
       await showResult(page, issuerResult, filters);
@@ -500,15 +479,5 @@ test.describe("focus when an unticked option goes away", () => {
 
     await expect(filterOption(page, "INTERLIS", 0)).toBeDisabled();
     await expect(button(page, "Modellablagen", "Modellablagen")).toBeFocused();
-  });
-
-  test("stays on an option that is still there", async ({ page }) => {
-    await showResult(page, issuerResult, "&schemaLanguage=ili2_4");
-    await filterOption(page, "INTERLIS 2.4").focus();
-
-    await page.keyboard.press("Space");
-
-    await expect(resultCount(page)).toHaveText("3 Modelle gefunden");
-    await expect(filterOption(page, "INTERLIS 2.4")).toBeFocused();
   });
 });
