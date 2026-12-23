@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./support/mockApi.js";
-import { filterButton, filterPanel, resultCount } from "./support/ui.js";
+import { filterButton, filterOption, filterPanel, resultCount } from "./support/ui.js";
 
 const sidebar = (page) => page.getByRole("complementary", { name: "Filter", exact: true });
 const drawer = (page) => page.getByRole("dialog", { name: "Filter", exact: true });
-const groupHeader = (page, name) => filterPanel(page).getByRole("button", { name, exact: true });
+// A group header names how many values the group selects, as in "Schemasprache, 1 ausgewählt".
+const groupHeader = (page, title) =>
+  filterPanel(page).getByRole("button", { name: new RegExp(`^${title}(, \\d+ ausgewählt)?$`) });
 const foldButton = (page) => sidebar(page).getByRole("button", { name: "Filter ausblenden" });
 
 test.beforeEach(async ({ page }) => {
@@ -32,7 +34,7 @@ test.describe("on a wide window", () => {
 
   test("collapses and expands a group and keeps it collapsed after a reload", async ({ page }) => {
     const issuers = groupHeader(page, "Herausgeber");
-    const issuer = page.getByRole("checkbox", { name: "https://geo.so.ch", exact: true });
+    const issuer = filterOption(page, "so.ch");
 
     await issuers.click();
     await expect(issuers).toHaveAttribute("aria-expanded", "false");
@@ -50,10 +52,32 @@ test.describe("on a wide window", () => {
     await groupHeader(page, "Schemasprache").click();
     await expect(groupHeader(page, "Schemasprache")).toHaveAttribute("aria-expanded", "false");
 
-    await page.goto("/?query=Wasser&excludedSchemaLanguages=ili2_4&referencedModels=Units");
+    await page.goto("/?query=Wasser&schemaLanguage=ili2_4&referencedModels=Units");
 
     await expect(groupHeader(page, "Schemasprache")).toHaveAttribute("aria-expanded", "true");
     await expect(groupHeader(page, "Referenzierte Modelle")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("tells in each group header how many values it selects, also when the group is closed", async ({ page }) => {
+    const schemaLanguages = groupHeader(page, "Schemasprache");
+    await expect(schemaLanguages).toHaveAccessibleName("Schemasprache");
+
+    await filterOption(page, "INTERLIS 2.4").check();
+    await filterOption(page, "INTERLIS 1").check();
+    await schemaLanguages.click();
+
+    await expect(schemaLanguages).toHaveAttribute("aria-expanded", "false");
+    await expect(schemaLanguages).toHaveAccessibleName("Schemasprache, 2 ausgewählt");
+    await expect(schemaLanguages).toContainText("2");
+  });
+
+  test("names the number of active filters on the button of the folded sidebar", async ({ page }) => {
+    await filterOption(page, "INTERLIS 2.4").check();
+    await filterOption(page, "Bund").check();
+
+    await foldButton(page).click();
+
+    await expect(filterButton(page)).toHaveAccessibleName("Filter (2)");
   });
 
   test("folds the sidebar away and back, and keeps it folded after a reload", async ({ page }) => {
@@ -76,12 +100,14 @@ test.describe("on a wide window", () => {
     const reset = sidebar(page).getByRole("button", { name: "Alle zurücksetzen" });
     await expect(reset).toHaveCount(0);
 
-    await page.getByRole("checkbox", { name: "INTERLIS 2.4", exact: true }).uncheck();
-    await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
+    await filterOption(page, "INTERLIS 2.4").check();
+    await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
     await reset.click();
 
     await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
     await expect(page).toHaveURL(/\/\?query=Wasser$/);
+    // The button goes away with the last filter, so the sidebar's title takes the focus.
+    await expect(sidebar(page).getByRole("heading", { name: "Filter" })).toBeFocused();
   });
 
   test("keeps the sidebar below the search band while the results scroll, and scrolls it on its own", async ({
@@ -123,13 +149,13 @@ test.describe("on a narrow window", () => {
     await expect(drawer(page)).toBeVisible();
     expect(await drawer(page).evaluate((element) => element.contains(document.activeElement))).toBe(true);
     // The page behind the modal drawer is hidden from screen readers, so its button tells the new number of models.
-    await drawer(page).getByRole("checkbox", { name: "INTERLIS 2.4", exact: true }).uncheck();
+    await filterOption(drawer(page), "INTERLIS 2.4").check();
 
-    await drawer(page).getByRole("button", { name: "5 Modelle anzeigen" }).click();
+    await drawer(page).getByRole("button", { name: "7 Modelle anzeigen" }).click();
 
     await expect(drawer(page)).toHaveCount(0);
     await expect(filterButton(page)).toBeFocused();
-    await expect(resultCount(page)).toHaveText("5 Modelle gefunden");
+    await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
   });
 
   test("closes the drawer with Escape and with its close button", async ({ page }) => {
@@ -150,10 +176,11 @@ test.describe("on a narrow window", () => {
     const reset = drawer(page).getByRole("button", { name: "Zurücksetzen", exact: true });
     await expect(reset).toBeDisabled();
 
-    await drawer(page).getByRole("checkbox", { name: "INTERLIS 2.4", exact: true }).uncheck();
+    await filterOption(drawer(page), "INTERLIS 2.4").check();
     await reset.click();
 
     await expect(drawer(page).getByRole("button", { name: "12 Modelle anzeigen" })).toBeVisible();
     await expect(page).toHaveURL(/\/\?query=Wasser$/);
+    await expect(drawer(page).getByRole("heading", { name: "Filter" })).toBeFocused();
   });
 });

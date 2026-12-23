@@ -18,7 +18,8 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  *   color="inverse" disableUnderline> is the language pill on the app bar.
  * - <Autocomplete size="large"> is the search field with its suggestions; its buttons go into the input's end
  *   adornment.
- * - Chips: filled for model tags, outlined for clickable model names, color="primary" for the schema language.
+ * - Chips: filled for model tags, outlined for clickable model names, color="primary" for the schema language,
+ *   variant="filter" for an active filter above the results, with its remove button in the label.
  * - ToggleButtonGroup is the segmented control of the result views. An outlined button with aria-expanded="true" shows
  *   the panel it opens as open.
  * - <Card variant="result"> is a result card: CardHeader, CardContent as a <dl> of facts and CardActions in a footer.
@@ -106,11 +107,13 @@ const resultCard = {
 // The filter sidebar (Card variant="filter"): its groups run to 16 px from its edges, a little less at the bottom, where
 // the last group already ends with its own space.
 const filterSidebar = { padding: `${px(space[4])} ${px(space[4])} ${px(space[2])}` };
+// The chip of an active filter (Chip variant="filter"): its round remove button and the icon in it.
+const filterChip = { removeButton: 24, removeIcon: 14 };
 // The facts of a model on its detail page (Card variant="facts"): each fact a row with its label in a column of its own,
 // on phones the label above the value.
 const factsCard = { paddingBlock: space[1], rowPaddingBlock: 14, phoneRowPaddingBlock: space[3], labelWidth: 220 };
 // The model preview (Card variant="preview"): a header row as high as its copy button and 10 px round it, with its line
-// below, then the file in a scroller of its own. The scroller fits in the window together with the header row, the
+// below, then the file in a dark scroller of its own. The scroller fits in the window together with the header row, the
 // card's border and 24 px above and below, so the file scrolls without the page having to; it never gets shorter than
 // 240 px. The line numbers stand in a 52 px column 20 px before the code.
 const previewHeaderPaddingBlock = 10;
@@ -148,6 +151,7 @@ const themeOptions = {
       main: color.primary.default,
       contrastText: color.text.inverse,
       subtle: color.primary.subtle,
+      highlight: color.primary.highlight,
     },
     secondary: {
       main: color.text.muted,
@@ -244,6 +248,9 @@ const themeOptions = {
         // The results page keeps room for the scrollbar from the moment it shows, so results that arrive later and
         // make the page scroll never narrow it.
         "html:has([data-sticky-search])": { scrollbarGutter: "stable" },
+        // While a menu, dialog or drawer locks scrolling, MUI pads the body by the width of the scrollbar it hides. The
+        // room kept above already makes up for it. MUI sets the padding inline, so only !important overrides it.
+        "html:has([data-sticky-search]) body": { paddingRight: "0 !important" },
       }),
     },
     // The design is flat: states show through color, keyboard focus through the theme's focus ring.
@@ -422,6 +429,18 @@ const themeOptions = {
                 borderRadius: radius.sm,
               },
             },
+            // An active filter above the results: its group, its value and a button that removes it, in the label.
+            {
+              props: { variant: "filter" },
+              style: {
+                ...text.bodyS,
+                height: 32,
+                maxWidth: "100%",
+                color: color.primary.default,
+                backgroundColor: color.primary.subtle,
+                borderRadius: radius.full,
+              },
+            },
             // Clickable model names, such as the example searches and referenced models.
             {
               props: { variant: "outlined" },
@@ -445,6 +464,26 @@ const themeOptions = {
             { props: { variant: "filled" }, style: { padding: `2px ${px(space[2])}` } },
             { props: { variant: "filled", color: "primary" }, style: { padding: `3px ${px(space[2])}` } },
             { props: { variant: "outlined" }, style: { padding: `0 ${px(space[3])}` } },
+            {
+              props: { variant: "filter" },
+              // The value cuts itself off when too long, so the label leaves room for the remove button's focus ring.
+              style: {
+                display: "flex",
+                alignItems: "center",
+                gap: space[1],
+                minWidth: 0,
+                overflow: "visible",
+                padding: `0 ${px(space[1])} 0 ${px(space[3])}`,
+                "& .MuiIconButton-root": {
+                  flex: "none",
+                  padding: (filterChip.removeButton - filterChip.removeIcon) / 2,
+                  color: color.primary.default,
+                  borderRadius: radius.full,
+                  "&:hover": { backgroundColor: color.border.default },
+                  "& .MuiSvgIcon-root": { fontSize: filterChip.removeIcon },
+                },
+              },
+            },
           ],
         },
       },
@@ -614,11 +653,13 @@ const themeOptions = {
                   borderRadius: radius.sm,
                   "&.Mui-focused": { backgroundColor: color.primary.subtle },
                 },
-                // The part of a suggested name that matches the typed text.
+                // The part of a suggested name that matches the typed text. Navy alone is too close to the text color
+                // to stand out, so a box sets it apart.
                 "& mark": {
                   fontWeight: 600,
                   color: color.primary.default,
-                  backgroundColor: "transparent",
+                  backgroundColor: color.primary.highlight,
+                  borderRadius: radius.xs,
                 },
               },
             },
@@ -857,9 +898,9 @@ const themeOptions = {
               },
             },
             // The model preview: a CardHeader with the title, the file name as subheader and the copy button as action,
-            // and the file in a CardContent that scrolls in both directions and takes keyboard focus. In it, a <pre>
-            // holds the code, and the line numbers in the element marked data-line-numbers stay at the left edge while
-            // the code scrolls sideways.
+            // and the file in a dark CardContent that scrolls in both directions and takes keyboard focus. In it, a <pre>
+            // holds the code, with the tokens to color in spans marked data-token with their kind, and the line numbers
+            // in the element marked data-line-numbers stay at the left edge while the code scrolls sideways.
             {
               props: { variant: "preview" },
               style: {
@@ -890,9 +931,16 @@ const themeOptions = {
                   maxHeight: modelPreview.codeMaxHeight,
                   padding: 0,
                   overflow: "auto",
-                  backgroundColor: color.surface.canvas,
-                  // Inside the scroller, as the card cuts off what reaches past it.
-                  "&:focus-visible": { ...focusRing, outlineOffset: -focusRing.outlineWidth },
+                  backgroundColor: color.code.dark.background,
+                  // Dark scrollbars on the dark code.
+                  colorScheme: "dark",
+                  // Inside the scroller, as the card cuts off what reaches past it, and light, as navy would not show on
+                  // the dark code.
+                  "&:focus-visible": {
+                    ...focusRing,
+                    outlineColor: color.code.dark.text,
+                    outlineOffset: -focusRing.outlineWidth,
+                  },
                 },
                 "& [data-code]": {
                   display: "flex",
@@ -908,8 +956,8 @@ const themeOptions = {
                   // The gap belongs to the column, so the code scrolls under it.
                   width: modelPreview.lineNumbersWidth + modelPreview.lineNumbersGap,
                   paddingRight: modelPreview.lineNumbersGap,
-                  color: color.text.subtle,
-                  backgroundColor: color.surface.canvas,
+                  color: color.code.dark.lineNumber,
+                  backgroundColor: color.code.dark.background,
                   textAlign: "right",
                   whiteSpace: "pre",
                   userSelect: "none",
@@ -918,8 +966,13 @@ const themeOptions = {
                   ...text.code,
                   margin: 0,
                   paddingRight: modelPreview.lineNumbersGap,
-                  color: color.text.default,
+                  color: color.code.dark.text,
                   "& code": { font: "inherit" },
+                  "& [data-token=keyword]": { color: color.code.dark.keyword, fontWeight: 600 },
+                  "& [data-token=type]": { color: color.code.dark.type },
+                  "& [data-token=string]": { color: color.code.dark.string },
+                  "& [data-token=number]": { color: color.code.dark.number },
+                  "& [data-token=comment]": { color: color.code.dark.comment, fontStyle: "italic" },
                 },
               },
             },
@@ -1077,15 +1130,6 @@ const themeOptions = {
     MuiAccordionDetails: {
       styleOverrides: {
         root: { padding: `${px(space[2])} ${px(space[4])} ${px(space[4])}` },
-      },
-    },
-    MuiTreeItem: {
-      styleOverrides: {
-        content: {
-          gap: space[2],
-          padding: `${px(space[1])} ${px(space[2])}`,
-          paddingLeft: `calc(${px(space[2])} + var(--TreeView-itemChildrenIndentation) * var(--TreeView-itemDepth))`,
-        },
       },
     },
     MuiPickersArrowSwitcher: {

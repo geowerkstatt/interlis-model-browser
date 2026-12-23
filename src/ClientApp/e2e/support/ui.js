@@ -34,8 +34,22 @@ export const modelLinks = (page) => page.getByRole("link").and(page.locator('[hr
 export const resultCards = (page) =>
   page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2 }) });
 
-/** The button that shows the filter: the folded sidebar on wide windows, the drawer on narrow ones. */
-export const filterButton = (page) => page.getByRole("button", { name: "Filter", exact: true });
+/**
+ * The button that shows the filter: the folded sidebar on wide windows, the drawer on narrow ones. With active filters
+ * it names their number, as in "Filter (2)".
+ */
+export const filterButton = (page) => page.getByRole("button", { name: /^Filter( \(\d+\))?$/ });
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The checkbox of a filter option by its label. Its accessible name adds the number of models, as in
+ * "INTERLIS 2.4, 7 Modelle"; give `count` to match that number too.
+ */
+export const filterOption = (page, label, count) =>
+  page.getByRole("checkbox", {
+    name: new RegExp(`^${escapeRegExp(label)}, ${count ?? "\\d+"} Modelle?$`),
+  });
 
 /** The filter: the sidebar beside the results on wide windows, a drawer on narrow ones, both named by their title. */
 export const filterPanel = (page) =>
@@ -51,3 +65,18 @@ export async function openFilter(page) {
   }
   await expect(filterPanel(page)).toBeVisible();
 }
+
+/** The group of the filter with this title; its name may add the number of selected values. */
+const filterGroup = (page, title) => filterPanel(page).getByRole("region", { name: new RegExp(`^${title}`) });
+
+/** Expects the checkboxes of the filter group to have these accessible names, in this order. */
+export async function expectOptions(page, title, names) {
+  const options = filterGroup(page, title).getByRole("checkbox");
+  await expect(options).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    await expect(options.nth(index)).toHaveAccessibleName(name);
+  }
+}
+
+/** The button of the chip above the results that removes the filter, named by its group and value. */
+export const removeChip = (page, name) => page.getByRole("button", { name: `Filter entfernen: ${name}`, exact: true });

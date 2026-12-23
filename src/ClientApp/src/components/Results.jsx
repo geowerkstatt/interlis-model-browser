@@ -23,10 +23,12 @@ import TableRowsRoundedIcon from "@mui/icons-material/TableRowsRounded";
 import ViewListRoundedIcon from "@mui/icons-material/ViewListRounded";
 import ViewColumnRoundedIcon from "@mui/icons-material/ViewColumnRounded";
 import { useTranslation } from "react-i18next";
-import { Filter } from "./Filter";
+import { Filter } from "./filter/Filter";
+import { FilterChips } from "./filter/FilterChips";
+import { activeFilterCountOf, filterModels } from "./filter/ResultFilter";
+import { useResultFilter } from "./filter/useResultFilter";
 import { ResultCard } from "./ResultCard";
-import { filterModels, readResultFilter } from "./ResultFilter";
-import { SchemaLanguages } from "./SchemaLanguages";
+import { SchemaLanguages, SchemaLanguageVersions } from "./SchemaLanguages";
 import {
   LIST_PAGE_SIZE,
   SearchParams,
@@ -160,13 +162,16 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   const heading = useRef(null);
   const filterButton = useRef(null);
   const filterTitle = useRef(null);
+  const { filter, resetFilter } = useResultFilter();
   // Without the filter nothing could show or remove its filters, so they do not apply.
   const filteredModels = useMemo(() => {
     if (!models) {
       return noModels;
     }
-    return canFilter ? filterModels(models, repositoryTree, readResultFilter(searchParams)) : models;
-  }, [canFilter, models, repositoryTree, searchParams]);
+    return canFilter ? filterModels(models, filter) : models;
+  }, [canFilter, models, filter]);
+  const activeFilterCount = canFilter ? activeFilterCountOf(filter) : 0;
+  const isFilteredOut = canFilter && models?.length > 0 && filteredModels.length === 0;
 
   const showsTable = searchParams.get(SearchParams.View) === TABLE_VIEW;
   const pageSize = showsTable ? readTablePageSize(searchParams) : LIST_PAGE_SIZE;
@@ -230,7 +235,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
         field: "schemaLanguage",
         headerName: t("schema-language"),
         // Sorts by the version of the language.
-        valueGetter: (value) => ({ ili1: 1, ili2_1: 2.1, ili2_2: 2.2, ili2_3: 2.3, ili2_4: 2.4 })[value],
+        valueGetter: (value) => SchemaLanguageVersions[value],
         ...sized(136),
         renderCell: (params) => (
           <Chip color="primary" label={SchemaLanguages[params.row.schemaLanguage]} sx={{ verticalAlign: "middle" }} />
@@ -311,12 +316,12 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   const showsSidebar = canFilter && isWide && !isFilterFolded;
   const showsFilterButton = canFilter && (!isWide || isFilterFolded);
   const openFilter = () => (isWide ? foldFilter(false) : setIsDrawerOpen(true));
-  const filter = (variant) => (
+  const filterPanel = (variant) => (
     <Filter
       variant={variant}
       titleId={FILTER_TITLE_ID}
       titleRef={filterTitle}
-      models={models}
+      models={models ?? noModels}
       repositoryTree={repositoryTree}
       resultCount={filteredModels.length}
       onFold={() => foldFilter(true)}
@@ -335,6 +340,13 @@ export function Results({ models, repositoryTree, failed, announcer }) {
     ? t("search-failed")
     : `${filteredModels.length} ${t("models-found", { count: filteredModels.length })}`;
   const hint = hintOf(models, filteredModels, failed, t);
+
+  // Chips and buttons that remove the last filter go away with it, so the heading takes the focus.
+  const focusHeading = () => heading.current?.focus({ preventScroll: true });
+  const resetAllFilters = () => {
+    focusHeading();
+    resetFilter();
+  };
   // Changes with the number of models, for example when a filter changes, but not with the page or the view.
   const announcement = isLoading ? t("searching") : [title, hint].filter(Boolean).join(". ");
 
@@ -343,7 +355,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       {announcer && createPortal(announcement, announcer)}
       {showsSidebar && (
         <Card component="aside" variant="filter" aria-labelledby={FILTER_TITLE_ID} sx={sidebarLayout}>
-          {filter("sidebar")}
+          {filterPanel("sidebar")}
         </Card>
       )}
       {canFilter && !isWide && (
@@ -355,7 +367,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
             paper: { role: "dialog", "aria-modal": true, "aria-labelledby": FILTER_TITLE_ID, sx: drawerLayout },
           }}
         >
-          {filter("drawer")}
+          {filterPanel("drawer")}
         </Drawer>
       )}
       <Box sx={contentLayout}>
@@ -396,14 +408,22 @@ export function Results({ models, repositoryTree, failed, announcer }) {
                     aria-haspopup={isWide ? undefined : "dialog"}
                     onClick={openFilter}
                   >
-                    {t("filter")}
+                    {activeFilterCount > 0 ? t("filter-count", { count: activeFilterCount }) : t("filter")}
                   </Button>
                 )}
               </Box>
             )}
           </Box>
         )}
+        {canFilter && models?.length > 0 && (
+          <FilterChips models={models} repositoryTree={repositoryTree} onCleared={focusHeading} />
+        )}
         {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
+        {isFilteredOut && (
+          <Button variant="contained" onClick={resetAllFilters} sx={{ mt: 4 }}>
+            {t("reset-all-filters")}
+          </Button>
+        )}
         {filteredModels.length > 0 && showsTable && (
           <Box sx={{ mt: 6 }}>
             <DataGrid
@@ -452,7 +472,10 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   );
 }
 
-/** What the results say besides their number: why they show no model, if so. Nothing while the search loads. */
+/**
+ * What the results say besides their number: why they show no model, if so, and how many the search found when the
+ * filter hides them all. Nothing while the search loads.
+ */
 function hintOf(models, filteredModels, failed, t) {
   if (failed) {
     return t("search-failed-hint");
@@ -463,5 +486,5 @@ function hintOf(models, filteredModels, failed, t) {
   if (models.length === 0) {
     return t("no-models-hint");
   }
-  return filteredModels.length === 0 ? t("filtered-out-hint") : "";
+  return filteredModels.length === 0 ? t("filtered-out-hint", { count: models.length }) : "";
 }
