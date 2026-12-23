@@ -4,6 +4,7 @@ import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import { useTranslation } from "react-i18next";
+import { MarkedMatch } from "./MarkedMatch";
 
 /**
  * The search form: a text field with the clear and search buttons inside it and model names suggested below it. The
@@ -94,22 +95,5 @@ export function SearchField({ text, suggestions, showClear, onTextChange, onSear
         )}
       />
     </Box>
-  );
-}
-
-/** The text with the first occurrence of the term, in any case, marked. */
-function MarkedMatch({ text, term }) {
-  const trimmedTerm = term.trim();
-  const start = trimmedTerm === "" ? -1 : text.toLowerCase().indexOf(trimmedTerm.toLowerCase());
-  if (start === -1) {
-    return text;
-  }
-  const end = start + trimmedTerm.length;
-  return (
-    <>
-      {text.slice(0, start)}
-      <mark>{text.slice(start, end)}</mark>
-      {text.slice(end)}
-    </>
   );
 }

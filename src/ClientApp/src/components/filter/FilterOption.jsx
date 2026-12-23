@@ -1,6 +1,7 @@
-import { memo } from "react";
+import { Fragment, memo, useId } from "react";
 import { Box, Checkbox, FormControlLabel, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import { MarkedMatch } from "../MarkedMatch";
 
 // The label fills the row beside its checkbox, its first line centered on the 32 px box, and the number of models
 // keeps to the right edge. A label too long for the sidebar ends in an ellipsis, with the whole text on hover.
@@ -25,8 +26,9 @@ const disabledCountLayout = { ...enabledCountLayout, color: "text.disabled" };
  * An option of the filter as a checkbox. It shows its label, an optional `detail` below it, such as a repository's
  * address, on one or more lines, and `count`, the number of models it lets through under the filters of the other
  * groups. An option without models is disabled unless something of it is selected, so a selected value can always be
- * removed. `isPartial` marks an option of which only a part is selected. Screen readers hear the label with the number
- * of models, and the detail as the description.
+ * removed. `isPartial` marks an option of which only a part is selected. `term` is what the reader searches for in the
+ * group, marked in the label and in each line of the detail. Screen readers hear the label with the number of models,
+ * and the detail as the description.
  *
  * A group can hold hundreds of options, so an option renders again only when its own props change: a change of the
  * filter elsewhere or of the page leaves the others as they are. `onToggle` gets the value and whether it is now
@@ -36,13 +38,14 @@ export const FilterOption = memo(function FilterOption({
   value,
   label,
   detail,
-  detailId,
   count,
+  term,
   isSelected,
   isPartial = false,
   onToggle,
 }) {
   const { t } = useTranslation("common");
+  const detailId = useId();
   const isDisabled = count === 0 && !isSelected && !isPartial;
   return (
     <FormControlLabel
@@ -66,7 +69,7 @@ export const FilterOption = memo(function FilterOption({
         <>
           <Box component="span" sx={textLayout}>
             <Typography component="span" noWrap title={label} sx={labelLayout}>
-              {label}
+              <MarkedMatch text={label} term={term} />
             </Typography>
             {detail && (
               <Typography
@@ -77,7 +80,12 @@ export const FilterOption = memo(function FilterOption({
                 title={detail}
                 sx={detailLayout(isDisabled)}
               >
-                {detail}
+                {detail.split("\n").map((line, index) => (
+                  <Fragment key={line}>
+                    {index > 0 && "\n"}
+                    <MarkedMatch text={line} term={term} />
+                  </Fragment>
+                ))}
               </Typography>
             )}
           </Box>

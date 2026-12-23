@@ -1,3 +1,6 @@
+import { byCount, increase } from "./counts";
+import { optionOf } from "./options";
+
 /**
  * How the filter groups the issuers. The models state them as addresses, the same office in many spellings, so the
  * filter offers two levels, both derived from the address so that a new issuer finds its place without a change here:
@@ -70,7 +73,7 @@ export function issuerSelectionOf(values) {
 }
 
 /** Selects the whole domain, in place of single offices of it, or removes it. */
-export const toggleDomain = (selected, domain, isChecked) => {
+const toggleDomain = (selected, domain, isChecked) => {
   const others = selected.filter((value) => domainOf(value) !== domain);
   return isChecked ? [...others, domain] : others;
 };
@@ -79,7 +82,7 @@ export const toggleDomain = (selected, domain, isChecked) => {
  * Selects an office, which narrows a domain selected as a whole to it, or removes it. The domain stays selected as a
  * whole when its last office goes, as nothing selected below a domain stands for all of it.
  */
-export const toggleOffice = (selected, office, isChecked) => {
+const toggleOffice = (selected, office, isChecked) => {
   const domain = domainOf(office);
   const others = selected.filter((value) => value !== office && value !== domain);
   if (isChecked) {
@@ -88,11 +91,9 @@ export const toggleOffice = (selected, office, isChecked) => {
   return others.some((value) => domainOf(value) === domain) ? others : [...others, domain];
 };
 
-const increase = (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1);
-
-/** The keys of a Map of counts, the highest count first and equal ones alphabetically. */
-const byCount = (counts) =>
-  [...counts].sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b)).map(([key]) => key);
+/** The selected issuers after the reader ticks or unticks a domain or an office. */
+export const toggleIssuer = (selected, value, isChecked) =>
+  (domainOf(value) === value ? toggleDomain : toggleOffice)(selected, value, isChecked);
 
 /** The spellings that differ in more than upper and lower case, each as it occurs most, the most frequent first. */
 function distinctSpellings(counts) {
@@ -153,22 +154,26 @@ export function issuerLabel(value, domains, t) {
 }
 
 /**
- * The domains with their offices in the order to show: the most frequent in the result first, models without an issuer
- * last. A selected value that the result lacks is part of it. `isWhole` and `isPartial` tell how much of a domain is
- * selected. `shownOffices` are its offices once it is selected; a whole domain with a single office shows none.
+ * The domains as options of the filter (options.js) in the order to show: the most frequent in the result first, models
+ * without an issuer last. A selected value that the result lacks is part of them. `counts` maps the values to their
+ * numbers of models. The suboptions of a domain are its offices, which show once it is selected; a whole domain with a
+ * single office does not show it.
  */
-export function issuerTreeOf(domains, selected) {
+export function issuerOptionsOf(domains, selected, counts, t) {
   const values = [...new Set([...domains.keys(), ...selected.map(domainOf)])];
-  const countOf = (domain) => domains.get(domain)?.count ?? 0;
+  const frequencyOf = (domain) => domains.get(domain)?.count ?? 0;
   const isNone = (domain) => (domain === NO_ISSUER ? 1 : 0);
   return values
-    .sort((a, b) => isNone(a) - isNone(b) || countOf(b) - countOf(a) || a.localeCompare(b))
+    .sort((a, b) => isNone(a) - isNone(b) || frequencyOf(b) - frequencyOf(a) || a.localeCompare(b))
     .map((domain) => {
-      const offices = officesOf(domain, domains, selected);
-      const isWhole = selected.includes(domain);
-      const isPartial = offices.some((office) => selected.includes(office));
-      const showsOffices = isPartial || (isWhole && offices.length > 1);
-      return { domain, isWhole, isPartial, shownOffices: showsOffices ? offices : [] };
+      const subOptions = officesOf(domain, domains, selected).map((office) => {
+        const { label, addresses } = describeOffice(office, domains);
+        return { ...optionOf(office, selected, counts), label, detail: addresses.join("\n") };
+      });
+      const option = optionOf(domain, selected, counts);
+      const isPartial = subOptions.some(({ isSelected }) => isSelected);
+      const showsSubOptions = isPartial || (option.isSelected && subOptions.length > 1);
+      return { ...option, label: domainLabel(domain, t), isPartial, subOptions, showsSubOptions };
     });
 }
 

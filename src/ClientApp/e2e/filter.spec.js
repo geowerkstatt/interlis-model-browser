@@ -264,8 +264,7 @@ test("filters by repository without the repositories below it", async ({ page })
 
 test("filters by referenced model", async ({ page }) => {
   await page.getByRole("button", { name: "Referenzierte Modelle", exact: true }).click();
-  await page.getByPlaceholder("Modellbezeichnung").click();
-  await page.getByRole("option", { name: "CHAdminCodes_V1" }).click();
+  await filterOption(page, "CHAdminCodes_V1").check();
 
   await expect(modelLinks(page)).toHaveText(["SO_Wasserrechte_V1"]);
 });

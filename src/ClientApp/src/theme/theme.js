@@ -34,6 +34,7 @@ export function createAppTheme(...localeBundles) {
 }
 
 const rootFontSize = 16;
+const fontWeightBold = 600;
 const px = (value) => `${value}px`;
 
 /** A Figma text style as CSS. Sizes are rem so text follows the reader's font size setting. */
@@ -202,7 +203,7 @@ const themeOptions = {
     fontWeightLight: 400,
     fontWeightRegular: 400,
     fontWeightMedium: 500,
-    fontWeightBold: 600,
+    fontWeightBold,
     h1: {
       ...text.displayL,
       [smallScreen]: {
@@ -245,6 +246,8 @@ const themeOptions = {
         a: { color: color.primary.default },
         "a:focus-visible": { ...theme.focusVisible, borderRadius: radius.xs },
         "code, kbd, pre, samp": { fontFamily: fontFamily.mono },
+        // The part of a text that a search in the browser finds.
+        mark: { fontWeight: fontWeightBold, color: "inherit", backgroundColor: "transparent" },
         // The results page keeps room for the scrollbar from the moment it shows, so results that arrive later and
         // make the page scroll never narrow it.
         "html:has([data-sticky-search])": { scrollbarGutter: "stable" },
@@ -656,7 +659,6 @@ const themeOptions = {
                 // The part of a suggested name that matches the typed text. Navy alone is too close to the text color
                 // to stand out, so a box sets it apart.
                 "& mark": {
-                  fontWeight: 600,
                   color: color.primary.default,
                   backgroundColor: color.primary.highlight,
                   borderRadius: radius.xs,

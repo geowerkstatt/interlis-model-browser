@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { byNewestSchemaLanguage, schemaLanguageLabel } from "../SchemaLanguages";
 import { FilterOptions } from "./FilterOptions";
 import { FilterSection } from "./FilterSection";
+import { optionOf } from "./options";
 
 /**
  * The group of the filter for the schema languages, the newest version first. It keeps a selected schema language
@@ -17,9 +18,8 @@ export function SchemaLanguageFilter({ models, selected, counts, open, onToggle,
       [...new Set([...models.map((model) => model.schemaLanguage).filter(Boolean), ...selected])]
         .sort(byNewestSchemaLanguage)
         .map((schemaLanguage) => ({
-          value: schemaLanguage,
+          ...optionOf(schemaLanguage, selected, counts),
           label: schemaLanguageLabel(schemaLanguage),
-          count: counts.get(schemaLanguage) ?? 0,
         })),
     [models, selected, counts],
   );
@@ -35,7 +35,7 @@ export function SchemaLanguageFilter({ models, selected, counts, open, onToggle,
       open={open}
       onToggle={onToggle}
     >
-      <FilterOptions id="filter-schemaLanguages" options={options} selected={selected} onChange={onChange} />
+      <FilterOptions options={options} selected={selected} onChange={onChange} />
     </FilterSection>
   );
 }

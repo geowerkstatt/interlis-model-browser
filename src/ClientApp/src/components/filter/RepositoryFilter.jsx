@@ -2,7 +2,10 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { FilterOptions } from "./FilterOptions";
 import { FilterSection } from "./FilterSection";
+import { optionOf } from "./options";
 import { byRepositoryOrder, describeRepository, repositoriesByName } from "./repositories";
+
+const searchTexts = { label: "find-repository", noHits: "no-repository-found" };
 
 /**
  * The group of the filter for the repositories: a flat list of their short names with their addresses, in the order
@@ -18,7 +21,7 @@ export function RepositoryFilter({ models, repositoryTree, selected, counts, ope
     return [...new Set([...models.map((model) => model.repositoryName), ...selected])]
       .map((name) => {
         const { label, address, rank } = describeRepository(name, repositories.get(name), t);
-        return { value: name, label, detail: address, rank, count: counts.get(name) ?? 0 };
+        return { ...optionOf(name, selected, counts), label, detail: address, rank };
       })
       .sort(byRepositoryOrder(i18n.language));
   }, [models, repositoryTree, selected, counts, t, i18n.language]);
@@ -31,7 +34,7 @@ export function RepositoryFilter({ models, repositoryTree, selected, counts, ope
       open={open}
       onToggle={onToggle}
     >
-      <FilterOptions id="filter-repositories" options={options} selected={selected} onChange={onChange} />
+      <FilterOptions options={options} selected={selected} limit={8} searchTexts={searchTexts} onChange={onChange} />
     </FilterSection>
   );
 }

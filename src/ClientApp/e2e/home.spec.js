@@ -166,6 +166,17 @@ test("marks the typed text in the suggested names", async ({ page }) => {
   await expect(match).toHaveCSS("background-color", "rgb(201, 218, 238)");
 });
 
+test("marks the typed text in the suggested names regardless of accents, as the search finds them", async ({
+  page,
+}) => {
+  await mockApi(page, { suggest: () => ({ json: ["Wasserbau_V2"] }) });
+  await page.goto("/");
+
+  await searchInput(page).pressSequentially("wässer");
+
+  await expect(page.getByRole("option", { name: "Wasserbau_V2" }).locator("mark")).toHaveText("Wasser");
+});
+
 test("shows all ten suggested names without a scrollbar", async ({ page }) => {
   const names = Array.from({ length: 10 }, (_, index) => `Wasser_V${index + 1}`);
   await mockApi(page, { suggest: () => ({ json: names }) });
